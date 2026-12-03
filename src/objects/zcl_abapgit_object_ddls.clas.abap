@@ -277,14 +277,14 @@ CLASS zcl_abapgit_object_ddls IMPLEMENTATION.
 
   METHOD zif_abapgit_object~delete.
 
-    TYPES temp1 TYPE TABLE OF dcdeltb.
-TYPES temp2 TYPE TABLE OF dcgentb.
-DATA:
-      lt_deltab   TYPE temp1,
+    DATA:
+      lt_deltab   TYPE TABLE OF dcdeltb,
       ls_deltab   TYPE dcdeltb,
-      lt_gentab   TYPE temp2,
+      lt_gentab   TYPE TABLE OF dcgentb,
       lv_rc       TYPE sy-subrc,
-      lv_logname  TYPE ddmass-logname.
+      lv_logname  TYPE ddmass-logname,
+      lt_ddls     TYPE zcl_abapgit_objects_activation=>ty_ddls,
+      ls_ddl      LIKE LINE OF lt_ddls.
 
     " CL_DD_DDL_HANDLER->DELETE does not work for CDS views that reference other views
     " To drop any views regardless of reference, we use delnoref = false
@@ -333,6 +333,13 @@ DATA:
         p_operation   = 'DELETE'
       EXCEPTIONS
         OTHERS        = 0.
+
+    " Mass deletion does not clean up the DDLS where-used index (DDLS_RIS_INDEX)
+    ls_ddl-ddlname = ms_item-obj_name.
+    APPEND ls_ddl TO lt_ddls.
+    zcl_abapgit_objects_activation=>update_where_used_ddls(
+      it_ddls = lt_ddls
+      ii_log  = ii_log ).
 
   ENDMETHOD.
 
@@ -441,9 +448,7 @@ DATA:
             name      = ms_item-obj_name
           IMPORTING
             got_state = lv_state.
-        DATA temp1 TYPE xsdboolean.
-        temp1 = boolc( NOT lv_state IS INITIAL ).
-        rv_bool = temp1.
+        rv_bool = xsdbool( NOT lv_state IS INITIAL ).
       CATCH cx_root.
         rv_bool = abap_false.
     ENDTRY.

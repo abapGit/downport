@@ -8,6 +8,8 @@ CLASS ltcl_test DEFINITION FOR TESTING DURATION SHORT RISK LEVEL HARMLESS FINAL.
     METHODS preview_database_changes_ins FOR TESTING RAISING cx_static_check.
     METHODS preview_database_changes_upd FOR TESTING RAISING cx_static_check.
     METHODS preview_database_changes_del FOR TESTING RAISING cx_static_check.
+    METHODS customizing_changes_empty FOR TESTING RAISING cx_static_check.
+    METHODS customizing_changes_no_tabu FOR TESTING RAISING cx_static_check.
 
 ENDCLASS.
 
@@ -21,8 +23,8 @@ CLASS ltcl_test IMPLEMENTATION.
     DATA lt_files TYPE zif_abapgit_git_definitions=>ty_files_tt.
     DATA ls_config TYPE zif_abapgit_data_config=>ty_config.
 
-    CREATE OBJECT li_cut TYPE zcl_abapgit_data_deserializer.
-    CREATE OBJECT li_config TYPE zcl_abapgit_data_config.
+    li_cut = NEW zcl_abapgit_data_deserializer( ).
+    li_config = NEW zcl_abapgit_data_config( ).
 
     ls_config-type = zif_abapgit_data_config=>c_data_type-tabu.
     ls_config-name = 'T100'.
@@ -71,7 +73,7 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_t100-text  = |abapGit aunit test|.
     INSERT ls_t100 INTO TABLE <lt_lc_data>.
 
-    CREATE OBJECT li_cut TYPE zcl_abapgit_data_deserializer.
+    li_cut = NEW zcl_abapgit_data_deserializer( ).
     ls_result = li_cut->preview_database_changes(
       iv_name    = ls_config-name
       ir_db_data = lr_db_data
@@ -139,7 +141,7 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_t100-text  = |abapGit aunit test UPDATE|.
     INSERT ls_t100 INTO TABLE <lt_lc_data>.
 
-    CREATE OBJECT li_cut TYPE zcl_abapgit_data_deserializer.
+    li_cut = NEW zcl_abapgit_data_deserializer( ).
     ls_result = li_cut->preview_database_changes(
       iv_name    = ls_config-name
       ir_db_data = lr_db_data
@@ -201,7 +203,7 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_t100-text  = |abapGit aunit test DELETE|.
     INSERT ls_t100 INTO TABLE <lt_db_data>.
 
-    CREATE OBJECT li_cut TYPE zcl_abapgit_data_deserializer.
+    li_cut = NEW zcl_abapgit_data_deserializer( ).
     ls_result = li_cut->preview_database_changes(
       iv_name    = ls_config-name
       ir_db_data = lr_db_data
@@ -226,6 +228,39 @@ CLASS ltcl_test IMPLEMENTATION.
         exp = lc_msgnr
         act = <ls_del>-msgnr ).
     ENDLOOP.
+
+  ENDMETHOD.
+
+
+  METHOD customizing_changes_empty.
+
+    DATA li_cut       TYPE REF TO zcl_abapgit_data_deserializer.
+    DATA lt_overwrite TYPE zif_abapgit_definitions=>ty_overwrite_tt.
+
+    li_cut = NEW zcl_abapgit_data_deserializer( ).
+
+    cl_abap_unit_assert=>assert_equals(
+      exp = abap_false
+      act = li_cut->has_customizing_changes( lt_overwrite ) ).
+
+  ENDMETHOD.
+
+
+  METHOD customizing_changes_no_tabu.
+
+    DATA li_cut       TYPE REF TO zcl_abapgit_data_deserializer.
+    DATA lt_overwrite TYPE zif_abapgit_definitions=>ty_overwrite_tt.
+    DATA ls_overwrite LIKE LINE OF lt_overwrite.
+
+    li_cut = NEW zcl_abapgit_data_deserializer( ).
+
+    ls_overwrite-obj_type = 'PROG'.
+    ls_overwrite-obj_name = 'ZFOO'.
+    INSERT ls_overwrite INTO TABLE lt_overwrite.
+
+    cl_abap_unit_assert=>assert_equals(
+      exp = abap_false
+      act = li_cut->has_customizing_changes( lt_overwrite ) ).
 
   ENDMETHOD.
 

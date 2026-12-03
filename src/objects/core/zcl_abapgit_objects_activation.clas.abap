@@ -4,6 +4,12 @@ CLASS zcl_abapgit_objects_activation DEFINITION
 
   PUBLIC SECTION.
 
+    TYPES:
+      BEGIN OF ty_ddl,
+        ddlname TYPE c LENGTH 40,
+      END OF ty_ddl,
+      ty_ddls TYPE STANDARD TABLE OF ty_ddl WITH DEFAULT KEY.
+
     CLASS-METHODS add
       IMPORTING
         !iv_type       TYPE trobjtype
@@ -24,6 +30,10 @@ CLASS zcl_abapgit_objects_activation DEFINITION
       RAISING
         zcx_abapgit_exception .
     CLASS-METHODS clear .
+    CLASS-METHODS update_where_used_ddls
+      IMPORTING
+        !it_ddls TYPE ty_ddls
+        !ii_log  TYPE REF TO zif_abapgit_log OPTIONAL .
     CLASS-METHODS is_ddic_type
       IMPORTING
         !iv_obj_type     TYPE trobjtype
@@ -65,6 +75,8 @@ CLASS zcl_abapgit_objects_activation DEFINITION
       gt_classes TYPE STANDARD TABLE OF ty_classes WITH DEFAULT KEY .
     CLASS-DATA:
       gt_objects TYPE TABLE OF dwinactiv .
+    CLASS-DATA:
+      gt_ddls TYPE ty_ddls .
 
     CLASS-METHODS update_where_used
       IMPORTING
@@ -156,14 +168,11 @@ CLASS zcl_abapgit_objects_activation IMPLEMENTATION.
 
   METHOD activate_ddic.
 
-    TYPES temp1 TYPE STANDARD TABLE OF dcgentb.
-TYPES temp2 TYPE STANDARD TABLE OF dcdeltb.
-TYPES temp3 TYPE STANDARD TABLE OF dctablres.
-DATA: lt_gentab     TYPE temp1,
+    DATA: lt_gentab     TYPE STANDARD TABLE OF dcgentb,
           lv_rc         TYPE sy-subrc,
           ls_gentab     LIKE LINE OF lt_gentab,
-          lt_deltab     TYPE temp2,
-          lt_action_tab TYPE temp3,
+          lt_deltab     TYPE STANDARD TABLE OF dcdeltb,
+          lt_action_tab TYPE STANDARD TABLE OF dctablres,
           lv_logname    TYPE ddmass-logname.
 
     FIELD-SYMBOLS: <ls_object> LIKE LINE OF gt_objects.
@@ -289,9 +298,7 @@ DATA: lt_gentab     TYPE temp1,
         lv_popup = abap_false.
       ENDIF.
 
-      DATA temp1 TYPE xsdboolean.
-      temp1 = boolc( lv_popup = abap_false ).
-      lv_no_ui = temp1.
+      lv_no_ui = xsdbool( lv_popup = abap_false ).
 
       IF iv_ddic = abap_true.
         lv_msg = |(with DDIC)|.
@@ -360,6 +367,7 @@ DATA: lt_gentab     TYPE temp1,
 * class CL_WB_ACTIVATION_WORK_AREA
 
     FIELD-SYMBOLS: <ls_object>  TYPE dwinactiv,
+                   <ls_ddls>    LIKE LINE OF gt_ddls,
                    <ls_classes> LIKE LINE OF gt_classes.
 
     IF ( iv_type = 'CLAS' OR iv_type = 'INTF' ) AND iv_force_clif = abap_false.
@@ -371,6 +379,12 @@ DATA: lt_gentab     TYPE temp1,
       <ls_object>-object     = iv_type.
       <ls_object>-obj_name   = iv_name.
       <ls_object>-delet_flag = iv_delete.
+    ENDIF.
+
+    " Mass activation does not write the DDLS where-used index (DDLS_RIS_INDEX)
+    IF iv_type = 'DDLS'.
+      APPEND INITIAL LINE TO gt_ddls ASSIGNING <ls_ddls>.
+      <ls_ddls>-ddlname = iv_name.
     ENDIF.
 
   ENDMETHOD.
@@ -424,8 +438,7 @@ DATA: lt_gentab     TYPE temp1,
 
   METHOD add_errors_and_warnings_to_log.
 
-    TYPES temp4 TYPE STANDARD TABLE OF trlog.
-DATA: lt_lines      TYPE temp4,
+    DATA: lt_lines      TYPE STANDARD TABLE OF trlog,
           lv_logname_db TYPE ddprh-protname.
 
     FIELD-SYMBOLS: <ls_line> LIKE LINE OF lt_lines.
@@ -475,6 +488,7 @@ DATA: lt_lines      TYPE temp4,
   METHOD clear.
     CLEAR gt_objects.
     CLEAR gt_classes.
+    CLEAR gt_ddls.
   ENDMETHOD.
 
 
@@ -558,9 +572,7 @@ DATA: lt_lines      TYPE temp4,
         illegal_input = 1
         OTHERS        = 2.
 
-    DATA temp2 TYPE xsdboolean.
-    temp2 = boolc( sy-subrc = 0 AND ( lv_state = '' OR lv_state = 'A' ) ).
-    rv_active = temp2.
+    rv_active = xsdbool( sy-subrc = 0 AND ( lv_state = '' OR lv_state = 'A' ) ).
 
   ENDMETHOD.
 
@@ -586,12 +598,10 @@ DATA: lt_lines      TYPE temp4,
 
   METHOD is_non_ddic_active.
 
-    TYPES temp5 TYPE STANDARD TABLE OF sprot_u WITH DEFAULT KEY.
-TYPES temp4 TYPE STANDARD TABLE OF e071 WITH DEFAULT KEY.
-DATA:
-      lt_messages TYPE temp5,
+    DATA:
+      lt_messages TYPE STANDARD TABLE OF sprot_u WITH DEFAULT KEY,
       ls_e071     TYPE e071,
-      lt_e071     TYPE temp4.
+      lt_e071     TYPE STANDARD TABLE OF e071 WITH DEFAULT KEY.
 
     ls_e071-object   = is_item-obj_type.
     ls_e071-obj_name = is_item-obj_name.
@@ -606,9 +616,7 @@ DATA:
         p_e071                    = lt_e071
         p_xmsg                    = lt_messages.
 
-    DATA temp3 TYPE xsdboolean.
-    temp3 = boolc( lt_messages IS INITIAL ).
-    rv_active = temp3.
+    rv_active = xsdbool( lt_messages IS INITIAL ).
 
   ENDMETHOD.
 
@@ -630,8 +638,8 @@ DATA:
           lv_include = cl_oo_classname_service=>get_interfacepool_name( ls_class-clsname ).
       ENDCASE.
 
-      CREATE OBJECT lo_cross EXPORTING p_name = lv_include
-                                       p_include = lv_include.
+      lo_cross = NEW #( p_name = lv_include
+                        p_include = lv_include ).
 
       lo_cross->index_actualize( IMPORTING p_error = lv_error ).
 
@@ -645,6 +653,38 @@ DATA:
           is_item = ls_item ).
       ENDIF.
     ENDLOOP.
+
+    update_where_used_ddls(
+      it_ddls = gt_ddls
+      ii_log  = ii_log ).
+    CLEAR gt_ddls.
+
+  ENDMETHOD.
+
+
+  METHOD update_where_used_ddls.
+
+    " Same call as the after-import program SAPRSEUT (form handle_index_for_ddl_sources).
+    " Handles created, changed and deleted DDLS.
+    " Dynamic, since the DDLS RIS index does not exist on every release.
+    DATA lx_error TYPE REF TO cx_root.
+
+    IF it_ddls IS INITIAL.
+      RETURN.
+    ENDIF.
+
+    TRY.
+        CALL METHOD ('CL_WB_DDLS_RIS_INDEXER')=>('UPDATE_INDEX_FOR_MULTIPLE_DDLS')
+          EXPORTING
+            ddl_names = it_ddls.
+      CATCH cx_sy_dyn_call_error.
+        " Index API not available on this release
+        RETURN.
+      CATCH cx_root INTO lx_error.
+        IF ii_log IS BOUND.
+          ii_log->add_warning( |Error updating where-used list for DDL sources: { lx_error->get_text( ) }| ).
+        ENDIF.
+    ENDTRY.
 
   ENDMETHOD.
 
