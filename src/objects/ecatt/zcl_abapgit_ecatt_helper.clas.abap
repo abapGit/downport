@@ -94,7 +94,7 @@ CLASS zcl_abapgit_ecatt_helper IMPLEMENTATION.
     "download method will create the xml stream
     "note: it's the redefined download( ) of each object type specific download, which is called
     TRY.
-        lo_load_help_dummy = NEW #( im_maintain_function = '' ).
+        CREATE OBJECT lo_load_help_dummy EXPORTING im_maintain_function = ''.
 
         io_download->download( im_object_name    = iv_object_name
                                im_object_version = iv_object_version
@@ -260,7 +260,9 @@ CLASS zcl_abapgit_ecatt_helper IMPLEMENTATION.
       IF li_next IS BOUND.
         lv_next_name = li_next->get_name( ).
       ENDIF.
-      lv_next_is_text = xsdbool( lv_next_name = c_text_node OR lv_next_name = c_cdata_node ).
+      DATA temp1 TYPE xsdboolean.
+      temp1 = boolc( lv_next_name = c_text_node OR lv_next_name = c_cdata_node ).
+      lv_next_is_text = temp1.
 
       IF lv_name = c_text_node.
         lv_value = li_child->get_value( ).
@@ -286,7 +288,9 @@ CLASS zcl_abapgit_ecatt_helper IMPLEMENTATION.
         strip_mixed_content( li_child ).
       ENDIF.
 
-      lv_prev_is_text = xsdbool( lv_name = c_text_node OR lv_name = c_cdata_node ).
+      DATA temp2 TYPE xsdboolean.
+      temp2 = boolc( lv_name = c_text_node OR lv_name = c_cdata_node ).
+      lv_prev_is_text = temp2.
       li_child = li_next.
     ENDWHILE.
 
