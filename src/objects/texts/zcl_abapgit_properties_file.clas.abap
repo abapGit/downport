@@ -51,13 +51,13 @@ CLASS zcl_abapgit_properties_file IMPLEMENTATION.
       lo_json_path   TYPE REF TO zcl_abapgit_json_path,
       lx_exception   TYPE REF TO cx_static_check.
 
-    CREATE OBJECT lo_json_path.
+    lo_json_path = NEW #( ).
 
     TRY.
         lv_translation = lo_json_path->deserialize( mt_translation ).
 
         lo_ajson = zcl_abapgit_ajson=>parse( lv_translation
-          )->map( zcl_abapgit_ajson_mapping=>create_to_snake_case( ) ).
+          )->map( zcl_abapgit_ajson_mapper_lib=>create_to_snake_case( ) ).
 
         lo_ajson->to_abap( IMPORTING ev_container = ev_data ).
 

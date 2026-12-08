@@ -104,7 +104,7 @@ CLASS zcl_abapgit_json_handler IMPLEMENTATION.
     CLEAR ev_data.
 
     lo_ajson = zcl_abapgit_ajson=>parse( iv_content
-      )->map( zcl_abapgit_ajson_mapping=>create_to_snake_case( ) ).
+      )->map( zcl_abapgit_ajson_mapper_lib=>create_to_snake_case( ) ).
 
     map2abap_original_language( CHANGING co_ajson = lo_ajson ).
     set_defaults( EXPORTING it_defaults = iv_defaults
@@ -242,14 +242,14 @@ CLASS zcl_abapgit_json_handler IMPLEMENTATION.
     lo_ajson = zcl_abapgit_ajson=>new( iv_keep_item_order = abap_true
       )->set( iv_path = '/'
               iv_val  = iv_data
-      )->map( zcl_abapgit_ajson_mapping=>create_to_camel_case( ) ).
+      )->map( zcl_abapgit_ajson_mapper_lib=>create_to_camel_case( ) ).
 
     map2json_original_language( CHANGING co_ajson = lo_ajson ).
     map2json_abap_language_version( CHANGING co_ajson = lo_ajson ).
     map2json_custom_enum( EXPORTING it_enum_mappings = iv_enum_mappings
                           CHANGING co_ajson          = lo_ajson ).
 
-    CREATE OBJECT lo_filter EXPORTING iv_skip_paths = iv_skip_paths.
+    lo_filter = NEW #( iv_skip_paths = iv_skip_paths ).
 
     " files end with an empty line (EOF)
     lv_json = lo_ajson->clone( )->filter( lo_filter )->stringify( 2 ) && cl_abap_char_utilities=>newline.

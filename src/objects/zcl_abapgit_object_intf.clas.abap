@@ -326,7 +326,7 @@ CLASS zcl_abapgit_object_intf IMPLEMENTATION.
     lv_json_data = mo_files->read_string( 'json' ).
     ls_intf_aff = lcl_aff_metadata_handler=>deserialize( lv_json_data ).
 
-    CREATE OBJECT lo_aff_mapper TYPE lcl_aff_type_mapping.
+    lo_aff_mapper = NEW lcl_aff_type_mapping( ).
     lo_aff_mapper->to_abapgit( EXPORTING iv_data        = ls_intf_aff
                                          iv_object_name = ms_item-obj_name
                                IMPORTING es_data        = rs_intf ).
@@ -702,20 +702,26 @@ CLASS zcl_abapgit_object_intf IMPLEMENTATION.
   METHOD zif_abapgit_object~exists.
 
     DATA: ls_class_key TYPE seoclskey,
-          lv_category  TYPE seoclassdf-category.
+          lv_category  TYPE seoclassdf-category,
+          lv_clsproxy  TYPE seoclassdf-clsproxy.
 
     ls_class_key-clsname = ms_item-obj_name.
 
     rv_bool = mi_object_oriented_object_fct->exists( ls_class_key-clsname ).
 
     IF rv_bool = abap_true.
-      SELECT SINGLE category FROM seoclassdf INTO lv_category
+      " Query without OR so the generic SEOCLASSDF table buffer is used
+      SELECT SINGLE category clsproxy FROM seoclassdf INTO (lv_category, lv_clsproxy)
         WHERE clsname = ls_class_key-clsname
-        AND ( version = '1'
-        OR version = '0' ) ##WARN_OK.                   "#EC CI_GENBUFF
+          AND version = seoc_version_active.
+      IF sy-subrc <> 0.
+        SELECT SINGLE category clsproxy FROM seoclassdf INTO (lv_category, lv_clsproxy)
+          WHERE clsname = ls_class_key-clsname
+            AND version = seoc_version_inactive.
+      ENDIF.
       IF sy-subrc = 0 AND lv_category = seoc_category_webdynpro_class.
         rv_bool = abap_false.
-      ELSE.
+      ELSEIF sy-subrc <> 0 OR lv_clsproxy = abap_true.
         SELECT SINGLE obj_name FROM sproxhdr INTO ls_class_key-clsname
           WHERE object = 'INTF' AND obj_name = ls_class_key-clsname.
         IF sy-subrc = 0.
