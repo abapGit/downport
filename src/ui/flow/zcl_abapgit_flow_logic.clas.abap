@@ -311,9 +311,7 @@ CLASS zcl_abapgit_flow_logic IMPLEMENTATION.
 
     LOOP AT it_local ASSIGNING <ls_local> WHERE file-filename <> zif_abapgit_definitions=>c_dot_abapgit.
       READ TABLE ct_main_expanded WITH KEY name = <ls_local>-file-filename ASSIGNING <ls_expanded>.
-      DATA temp1 TYPE xsdboolean.
-      temp1 = boolc( sy-subrc = 0 ).
-      lv_found_main = temp1.
+      lv_found_main = xsdbool( sy-subrc = 0 ).
 
       lv_found_branch = abap_false.
       LOOP AT it_features INTO ls_feature.
@@ -466,7 +464,7 @@ CLASS zcl_abapgit_flow_logic IMPLEMENTATION.
       INSERT <ls_tadir> INTO TABLE lt_filter.
 
       IF lines( lt_filter ) >= 500.
-        CREATE OBJECT lo_filter EXPORTING it_filter = lt_filter.
+        lo_filter = NEW #( it_filter = lt_filter ).
         lt_local = li_repo->get_files_local_filtered( lo_filter ).
         CLEAR lt_filter.
         check_files(
@@ -480,7 +478,7 @@ CLASS zcl_abapgit_flow_logic IMPLEMENTATION.
     ENDLOOP.
 
     IF lines( lt_filter ) > 0.
-      CREATE OBJECT lo_filter EXPORTING it_filter = lt_filter.
+      lo_filter = NEW #( it_filter = lt_filter ).
       lt_local = li_repo->get_files_local_filtered( lo_filter ).
       CLEAR lt_filter.
       check_files(
@@ -547,13 +545,9 @@ CLASS zcl_abapgit_flow_logic IMPLEMENTATION.
           AND ls_next-obj_name = ls_transport-obj_name.
 
         READ TABLE cs_information-features WITH KEY transport-trkorr = ls_transport-trkorr TRANSPORTING NO FIELDS.
-        DATA temp2 TYPE xsdboolean.
-        temp2 = boolc( sy-subrc = 0 ).
-        lv_found1 = temp2.
+        lv_found1 = xsdbool( sy-subrc = 0 ).
         READ TABLE cs_information-features WITH KEY transport-trkorr = ls_next-trkorr TRANSPORTING NO FIELDS.
-        DATA temp3 TYPE xsdboolean.
-        temp3 = boolc( sy-subrc = 0 ).
-        lv_found2 = temp3.
+        lv_found2 = xsdbool( sy-subrc = 0 ).
         IF lv_found1 = abap_false AND lv_found2 = abap_false.
           " not in any favorite flow enabled repo
           CONTINUE.
@@ -898,6 +892,8 @@ CLASS zcl_abapgit_flow_logic IMPLEMENTATION.
     DATA lo_github       TYPE REF TO zcl_abapgit_pr_enum_github.
     DATA lv_previous_key TYPE zif_abapgit_persistence=>ty_value.
     DATA lv_url          TYPE string.
+    DATA lv_host         TYPE string.
+    DATA lv_ghe_host     TYPE string.
     DATA lv_user         TYPE string.
     DATA lv_repo         TYPE string.
 
@@ -914,9 +910,10 @@ CLASS zcl_abapgit_flow_logic IMPLEMENTATION.
         li_repo_online ?= zcl_abapgit_repo_srv=>get_instance( )->get( ls_feature-repo-key ).
         lv_url = li_repo_online->get_url( ).
 
-        FIND FIRST OCCURRENCE OF REGEX 'github\.com\/([^\/]+)\/([^\/]+)'
+        " github.com or GitHub Enterprise Cloud
+        FIND FIRST OCCURRENCE OF REGEX '([^\/]+\.ghe\.com|github\.com)\/([^\/]+)\/([^\/]+)'
           IN lv_url
-          SUBMATCHES lv_user lv_repo ##REGEX_POSIX.
+          SUBMATCHES lv_host lv_user lv_repo ##REGEX_POSIX.
         IF sy-subrc <> 0.
           rs_result-skipped = rs_result-skipped + 1.
           CONTINUE.
@@ -925,9 +922,14 @@ CLASS zcl_abapgit_flow_logic IMPLEMENTATION.
           val = lv_repo
           regex = '\.git$'
           with = '' ) ##REGEX_POSIX.
+        CLEAR lv_ghe_host.
+        IF lv_host <> 'github.com'.
+          lv_ghe_host = lv_host.
+        ENDIF.
 
-        CREATE OBJECT lo_github EXPORTING iv_user_and_repo = |{ lv_user }/{ lv_repo }|
-                                          ii_http_agent = zcl_abapgit_http_agent=>create( ).
+        lo_github = NEW #( iv_user_and_repo = |{ lv_user }/{ lv_repo }|
+                           ii_http_agent = zcl_abapgit_http_agent=>create( )
+                           iv_ghe_host = lv_ghe_host ).
         lv_previous_key = ls_feature-repo-key.
       ENDIF.
 
@@ -1027,7 +1029,7 @@ CLASS zcl_abapgit_flow_logic IMPLEMENTATION.
     SORT lt_filter BY object obj_name.
     DELETE ADJACENT DUPLICATES FROM lt_filter COMPARING object obj_name.
 
-    CREATE OBJECT lo_filter EXPORTING it_filter = lt_filter.
+    lo_filter = NEW #( it_filter = lt_filter ).
     rt_local = ii_repo->get_files_local_filtered( lo_filter ).
 
   ENDMETHOD.
