@@ -68,43 +68,43 @@ CLASS zcl_abapgit_ajson_mapper_lib IMPLEMENTATION.
     APPEND LINES OF it_more TO lt_queue.
     DELETE lt_queue WHERE table_line IS INITIAL.
 
-    CREATE OBJECT ri_mapper TYPE lcl_compound_mapper EXPORTING it_queue = lt_queue.
+    ri_mapper = NEW lcl_compound_mapper( it_queue = lt_queue ).
 
   ENDMETHOD.
 
 
   METHOD create_lower_case.
 
-    CREATE OBJECT ri_mapper TYPE lcl_mapping_to_lower.
+    ri_mapper = NEW lcl_mapping_to_lower( ).
 
   ENDMETHOD.
 
 
   METHOD create_rename.
 
-    CREATE OBJECT ri_mapper TYPE lcl_rename EXPORTING it_rename_map = it_rename_map
-                                                      iv_rename_by = iv_rename_by.
+    ri_mapper = NEW lcl_rename( it_rename_map = it_rename_map
+                                iv_rename_by = iv_rename_by ).
 
   ENDMETHOD.
 
 
   METHOD create_to_camel_case.
 
-    CREATE OBJECT ri_mapper TYPE lcl_to_camel EXPORTING iv_first_json_upper = iv_first_json_upper.
+    ri_mapper = NEW lcl_to_camel( iv_first_json_upper = iv_first_json_upper ).
 
   ENDMETHOD.
 
 
   METHOD create_to_snake_case.
 
-    CREATE OBJECT ri_mapper TYPE lcl_to_snake.
+    ri_mapper = NEW lcl_to_snake( ).
 
   ENDMETHOD.
 
 
   METHOD create_upper_case.
 
-    CREATE OBJECT ri_mapper TYPE lcl_mapping_to_upper.
+    ri_mapper = NEW lcl_mapping_to_upper( ).
 
   ENDMETHOD.
 ENDCLASS.
