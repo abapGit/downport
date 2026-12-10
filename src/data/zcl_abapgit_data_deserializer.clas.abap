@@ -157,8 +157,9 @@ CLASS zcl_abapgit_data_deserializer IMPLEMENTATION.
 
   METHOD is_table_included_in_repo.
 
-    DATA:
-      lt_packages TYPE STANDARD TABLE OF devclass WITH DEFAULT KEY,
+    TYPES temp1 TYPE STANDARD TABLE OF devclass WITH DEFAULT KEY.
+DATA:
+      lt_packages TYPE temp1,
       lv_package  TYPE devclass.
 
     lt_packages = zcl_abapgit_factory=>get_sap_package( iv_package )->list_subpackages( ).
@@ -169,7 +170,9 @@ CLASS zcl_abapgit_data_deserializer IMPLEMENTATION.
       iv_obj_name = |{ iv_tabname }| ).
 
     READ TABLE lt_packages TRANSPORTING NO FIELDS WITH TABLE KEY table_line = lv_package.
-    rv_is_included = xsdbool( sy-subrc = 0 ).
+    DATA temp2 TYPE xsdboolean.
+    temp2 = boolc( sy-subrc = 0 ).
+    rv_is_included = temp2.
 
   ENDMETHOD.
 
@@ -332,7 +335,9 @@ CLASS zcl_abapgit_data_deserializer IMPLEMENTATION.
       ASSIGN ls_result-updates->* TO <lt_upd>.
 
       " No transport entries without any record changes
-      lv_changed = xsdbool( lines( <lt_ins> ) > 0 OR lines( <lt_upd> ) > 0 OR lines( <lt_del> ) > 0 ).
+      DATA temp3 TYPE xsdboolean.
+      temp3 = boolc( lines( <lt_ins> ) > 0 OR lines( <lt_upd> ) > 0 OR lines( <lt_del> ) > 0 ).
+      lv_changed = temp3.
 
       IF lv_changed = abap_true AND is_table_transported( ls_result-name ) = abap_true.
         IF zcl_abapgit_data_utils=>is_customizing_table( ls_result-name ) = abap_true.
