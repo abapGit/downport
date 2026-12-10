@@ -89,7 +89,7 @@ CLASS zcl_abapgit_object_ddls IMPLEMENTATION.
 
     ASSIGN COMPONENT 'ABAP_LANGUAGE_VERSION' OF STRUCTURE cg_data TO <lg_abap_language_version>.
     IF sy-subrc = 0.
-      <lg_abap_language_version> = get_abap_language_version( ).
+      <lg_abap_language_version> = get_abap_language_version( cg_data ).
     ENDIF.
 
   ENDMETHOD.
@@ -277,12 +277,10 @@ CLASS zcl_abapgit_object_ddls IMPLEMENTATION.
 
   METHOD zif_abapgit_object~delete.
 
-    TYPES temp1 TYPE TABLE OF dcdeltb.
-TYPES temp2 TYPE TABLE OF dcgentb.
-DATA:
-      lt_deltab   TYPE temp1,
+    DATA:
+      lt_deltab   TYPE TABLE OF dcdeltb,
       ls_deltab   TYPE dcdeltb,
-      lt_gentab   TYPE temp2,
+      lt_gentab   TYPE TABLE OF dcgentb,
       lv_rc       TYPE sy-subrc,
       lv_logname  TYPE ddmass-logname,
       lt_ddls     TYPE zcl_abapgit_objects_activation=>ty_ddls,
@@ -448,9 +446,7 @@ DATA:
         SELECT SINGLE ddlname FROM ('DDDDLSRC') INTO lv_ddlname
           WHERE ddlname = ms_item-obj_name
             AND as4local IN ('A', 'N').
-        DATA temp1 TYPE xsdboolean.
-        temp1 = boolc( sy-subrc = 0 ).
-        rv_bool = temp1.
+        rv_bool = xsdbool( sy-subrc = 0 ).
       CATCH cx_sy_dynamic_osql_semantics.
         rv_bool = abap_false.
     ENDTRY.
