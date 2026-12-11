@@ -384,9 +384,7 @@ CLASS zcl_abapgit_object_pdts IMPLEMENTATION.
     ENDIF.
 
     lt_language_filter = mo_i18n_params->build_language_filter( ).
-    DATA temp1 TYPE xsdboolean.
-    temp1 = boolc( iv_langu IN lt_language_filter ).
-    rv_yes = temp1.
+    rv_yes = xsdbool( iv_langu IN lt_language_filter ).
 
   ENDMETHOD.
 
@@ -658,9 +656,7 @@ CLASS zcl_abapgit_object_pdts IMPLEMENTATION.
     li_task->save( iv_package ).
     li_task->save_method_binding( ).
 
-    DATA temp2 TYPE xsdboolean.
-    temp2 = boolc( io_xml->get_metadata( )-version = c_serializer_version ).
-    lv_complete = temp2.
+    lv_complete = xsdbool( io_xml->get_metadata( )-version = c_serializer_version ).
 
     deserialize_container_texts( io_xml      = io_xml
                                  iv_complete = lv_complete ).

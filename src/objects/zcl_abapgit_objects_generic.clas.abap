@@ -37,12 +37,10 @@ CLASS zcl_abapgit_objects_generic DEFINITION
   PROTECTED SECTION.
 
     DATA ms_object_header TYPE objh .
-    TYPES temp1_c6f892cf3d TYPE STANDARD TABLE OF objsl WITH DEFAULT KEY.
-DATA:
-      mt_object_table TYPE temp1_c6f892cf3d .
-    TYPES temp2_c6f892cf3d TYPE STANDARD TABLE OF objm WITH DEFAULT KEY.
-DATA:
-      mt_object_method TYPE temp2_c6f892cf3d .
+    DATA:
+      mt_object_table TYPE STANDARD TABLE OF objsl WITH DEFAULT KEY .
+    DATA:
+      mt_object_method TYPE STANDARD TABLE OF objm WITH DEFAULT KEY .
     DATA ms_item TYPE zif_abapgit_definitions=>ty_item .
     DATA mv_language TYPE spras .
 
@@ -113,11 +111,9 @@ CLASS zcl_abapgit_objects_generic IMPLEMENTATION.
 
   METHOD after_import.
 
-    TYPES temp3 TYPE STANDARD TABLE OF e071 WITH DEFAULT KEY.
-TYPES temp1 TYPE STANDARD TABLE OF e071k WITH DEFAULT KEY.
-DATA: lt_cts_object_entry TYPE temp3,
+    DATA: lt_cts_object_entry TYPE STANDARD TABLE OF e071 WITH DEFAULT KEY,
           ls_cts_object_entry LIKE LINE OF lt_cts_object_entry,
-          lt_cts_key          TYPE temp1.
+          lt_cts_key          TYPE STANDARD TABLE OF e071k WITH DEFAULT KEY.
 
     FIELD-SYMBOLS <ls_object_method> LIKE LINE OF mt_object_method.
 
@@ -169,11 +165,9 @@ DATA: lt_cts_object_entry TYPE temp3,
 
   METHOD before_export.
 
-    TYPES temp5 TYPE STANDARD TABLE OF e071 WITH DEFAULT KEY.
-TYPES temp2 TYPE STANDARD TABLE OF e071k WITH DEFAULT KEY.
-DATA: lt_cts_object_entry TYPE temp5,
+    DATA: lt_cts_object_entry TYPE STANDARD TABLE OF e071 WITH DEFAULT KEY,
           ls_cts_object_entry LIKE LINE OF lt_cts_object_entry,
-          lt_cts_key          TYPE temp2,
+          lt_cts_key          TYPE STANDARD TABLE OF e071k WITH DEFAULT KEY,
           lv_client           TYPE trclient.
 
     FIELD-SYMBOLS <ls_object_method> LIKE LINE OF mt_object_method.
@@ -259,7 +253,8 @@ DATA: lt_cts_object_entry TYPE temp5,
   METHOD delete.
 
     DATA: lv_where   TYPE string,
-          lv_primary TYPE objsl-tobj_name.
+          lv_primary TYPE objsl-tobj_name,
+          lv_table   TYPE string.
 
     FIELD-SYMBOLS <ls_table> LIKE LINE OF mt_object_table.
 
@@ -267,10 +262,17 @@ DATA: lt_cts_object_entry TYPE temp5,
     lv_primary = get_primary_table( ).
 
     LOOP AT mt_object_table ASSIGNING <ls_table>.
+      TRY.
+          lv_table = cl_abap_dyn_prg=>check_table_name_str(
+            val      = <ls_table>-tobj_name
+            packages = '' ).
+        CATCH cx_abap_not_a_table cx_abap_not_in_package.
+          zcx_abapgit_exception=>raise( |Invalid database table { <ls_table>-tobj_name }| ).
+      ENDTRY.
       lv_where = get_where_clause( <ls_table>-tobj_name ).
       ASSERT NOT lv_where IS INITIAL.
 
-      DELETE FROM (<ls_table>-tobj_name) WHERE (lv_where).
+      DELETE FROM (lv_table) WHERE (lv_where).
 
       IF <ls_table>-tobj_name = lv_primary.
         ASSERT sy-dbcnt <= 1. "Just to be on the very safe side
@@ -304,13 +306,22 @@ DATA: lt_cts_object_entry TYPE temp5,
 
   METHOD deserialize_data.
 
-    DATA: lr_ref TYPE REF TO data.
+    DATA: lr_ref TYPE REF TO data,
+          lv_table TYPE string.
 
     FIELD-SYMBOLS: <lt_data>  TYPE STANDARD TABLE,
                    <ls_table> LIKE LINE OF mt_object_table.
 
 
     LOOP AT mt_object_table ASSIGNING <ls_table>.
+
+      TRY.
+          lv_table = cl_abap_dyn_prg=>check_table_name_str(
+            val      = <ls_table>-tobj_name
+            packages = '' ).
+        CATCH cx_abap_not_a_table cx_abap_not_in_package.
+          zcx_abapgit_exception=>raise( |Invalid database table { <ls_table>-tobj_name }| ).
+      ENDTRY.
 
       CREATE DATA lr_ref TYPE STANDARD TABLE OF (<ls_table>-tobj_name).
       ASSIGN lr_ref->* TO <lt_data>.
@@ -327,7 +338,7 @@ DATA: lt_cts_object_entry TYPE temp5,
         CHANGING
           ct_data    = <lt_data> ).
 
-      INSERT (<ls_table>-tobj_name) FROM TABLE <lt_data>.
+      INSERT (lv_table) FROM TABLE <lt_data>.
       IF sy-subrc <> 0.
         zcx_abapgit_exception=>raise( |Error inserting data, { <ls_table>-tobj_name }| ).
       ENDIF.
@@ -341,22 +352,28 @@ DATA: lt_cts_object_entry TYPE temp5,
 
     DATA: lv_where_clause TYPE string,
           lv_primary      TYPE objsl-tobj_name,
+          lv_table        TYPE string,
           lr_table_line   TYPE REF TO data.
 
     FIELD-SYMBOLS: <lg_table_line> TYPE any.
 
 
     lv_primary = get_primary_table( ).
+    TRY.
+        lv_table = cl_abap_dyn_prg=>check_table_name_str(
+          val      = lv_primary
+          packages = '' ).
+      CATCH cx_abap_not_a_table cx_abap_not_in_package.
+        zcx_abapgit_exception=>raise( |Invalid database table { lv_primary }| ).
+    ENDTRY.
 
     lv_where_clause = get_where_clause( lv_primary ).
 
     CREATE DATA lr_table_line TYPE (lv_primary).
     ASSIGN lr_table_line->* TO <lg_table_line>.
 
-    SELECT SINGLE * FROM (lv_primary) INTO <lg_table_line> WHERE (lv_where_clause).
-    DATA temp1 TYPE xsdboolean.
-    temp1 = boolc( sy-dbcnt > 0 ).
-    rv_bool = temp1.
+    SELECT SINGLE * FROM (lv_table) INTO <lg_table_line> WHERE (lv_where_clause).
+    rv_bool = xsdbool( sy-dbcnt > 0 ).
 
   ENDMETHOD.
 
@@ -554,7 +571,8 @@ DATA: lt_cts_object_entry TYPE temp5,
   METHOD serialize_data.
 
     DATA: lr_ref   TYPE REF TO data,
-          lv_where TYPE string.
+          lv_where TYPE string,
+          lv_table TYPE string.
 
     FIELD-SYMBOLS: <lt_data>         TYPE STANDARD TABLE,
                    <ls_object_table> LIKE LINE OF mt_object_table.
@@ -562,12 +580,20 @@ DATA: lt_cts_object_entry TYPE temp5,
 
     LOOP AT mt_object_table ASSIGNING <ls_object_table>.
 
+      TRY.
+          lv_table = cl_abap_dyn_prg=>check_table_name_str(
+            val      = <ls_object_table>-tobj_name
+            packages = '' ).
+        CATCH cx_abap_not_a_table cx_abap_not_in_package.
+          zcx_abapgit_exception=>raise( |Invalid database table { <ls_object_table>-tobj_name }| ).
+      ENDTRY.
+
       CREATE DATA lr_ref TYPE STANDARD TABLE OF (<ls_object_table>-tobj_name).
       ASSIGN lr_ref->* TO <lt_data>.
 
       lv_where = get_where_clause( <ls_object_table>-tobj_name ).
 
-      SELECT * FROM (<ls_object_table>-tobj_name)
+      SELECT * FROM (lv_table)
         INTO TABLE <lt_data>
         WHERE (lv_where)
         ORDER BY PRIMARY KEY.
@@ -588,12 +614,20 @@ DATA: lt_cts_object_entry TYPE temp5,
 
     DATA: lv_where   TYPE string,
           lv_primary TYPE objsl-tobj_name,
+          lv_table   TYPE string,
           lr_ref     TYPE REF TO data.
 
     FIELD-SYMBOLS: <lt_data> TYPE STANDARD TABLE.
 
 
     lv_primary = get_primary_table( ).
+    TRY.
+        lv_table = cl_abap_dyn_prg=>check_table_name_str(
+          val      = lv_primary
+          packages = '' ).
+      CATCH cx_abap_not_a_table cx_abap_not_in_package.
+        zcx_abapgit_exception=>raise( |Invalid database table { lv_primary }| ).
+    ENDTRY.
 
     CREATE DATA lr_ref TYPE STANDARD TABLE OF (lv_primary).
     ASSIGN lr_ref->* TO <lt_data>.
@@ -613,7 +647,7 @@ DATA: lt_cts_object_entry TYPE temp5,
     lv_where = get_where_clause( lv_primary ).
 
 *  validate that max one local instance was affected by the import
-    SELECT COUNT(*) FROM (lv_primary) WHERE (lv_where).
+    SELECT COUNT(*) FROM (lv_table) WHERE (lv_where).
     IF sy-dbcnt > 1.
       zcx_abapgit_exception=>raise( |More than one instance exists locally in primary table { lv_primary }| ).
     ENDIF.

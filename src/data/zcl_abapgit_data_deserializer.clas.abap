@@ -157,9 +157,8 @@ CLASS zcl_abapgit_data_deserializer IMPLEMENTATION.
 
   METHOD is_table_included_in_repo.
 
-    TYPES temp1 TYPE STANDARD TABLE OF devclass WITH DEFAULT KEY.
-DATA:
-      lt_packages TYPE temp1,
+    DATA:
+      lt_packages TYPE STANDARD TABLE OF devclass WITH DEFAULT KEY,
       lv_package  TYPE devclass.
 
     lt_packages = zcl_abapgit_factory=>get_sap_package( iv_package )->list_subpackages( ).
@@ -170,9 +169,7 @@ DATA:
       iv_obj_name = |{ iv_tabname }| ).
 
     READ TABLE lt_packages TRANSPORTING NO FIELDS WITH TABLE KEY table_line = lv_package.
-    DATA temp2 TYPE xsdboolean.
-    temp2 = boolc( sy-subrc = 0 ).
-    rv_is_included = temp2.
+    rv_is_included = xsdbool( sy-subrc = 0 ).
 
   ENDMETHOD.
 
@@ -236,23 +233,33 @@ DATA:
   METHOD read_database_table.
 
     DATA lv_where LIKE LINE OF it_where.
+    DATA lv_table TYPE string.
 
     FIELD-SYMBOLS <lg_tab> TYPE ANY TABLE.
 
-    rr_data = zcl_abapgit_data_utils=>build_table_itab( iv_name ).
+    TRY.
+        lv_table = cl_abap_dyn_prg=>check_table_name_str(
+          val      = iv_name
+          packages = '' ).
+      CATCH cx_abap_not_a_table cx_abap_not_in_package.
+        zcx_abapgit_exception=>raise( |Invalid database table { iv_name }| ).
+    ENDTRY.
+    rr_data = zcl_abapgit_data_utils=>build_table_itab( lv_table ).
     ASSIGN rr_data->* TO <lg_tab>.
 
     LOOP AT it_where INTO lv_where.
-      SELECT * FROM (iv_name) APPENDING TABLE <lg_tab> WHERE (lv_where) ORDER BY PRIMARY KEY.
+      SELECT * FROM (lv_table) APPENDING TABLE <lg_tab> WHERE (lv_where) ORDER BY PRIMARY KEY.
     ENDLOOP.
     IF lines( it_where ) = 0.
-      SELECT * FROM (iv_name) INTO TABLE <lg_tab> ORDER BY PRIMARY KEY.
+      SELECT * FROM (lv_table) INTO TABLE <lg_tab> ORDER BY PRIMARY KEY.
     ENDIF.
 
   ENDMETHOD.
 
 
   METHOD write_database_table.
+
+    DATA lv_table TYPE string.
 
     FIELD-SYMBOLS <lg_del> TYPE ANY TABLE.
     FIELD-SYMBOLS <lg_ins> TYPE ANY TABLE.
@@ -262,26 +269,34 @@ DATA:
       zcx_abapgit_exception=>raise( |Table { iv_name } not found for data deserialization| ).
     ENDIF.
 
+    TRY.
+        lv_table = cl_abap_dyn_prg=>check_table_name_str(
+          val      = iv_name
+          packages = '' ).
+      CATCH cx_abap_not_a_table cx_abap_not_in_package.
+        zcx_abapgit_exception=>raise( |Invalid database table { iv_name }| ).
+    ENDTRY.
+
     ASSIGN ir_del->* TO <lg_del>.
     ASSIGN ir_ins->* TO <lg_ins>.
     ASSIGN ir_upd->* TO <lg_upd>.
 
     IF lines( <lg_del> ) > 0.
-      DELETE (iv_name) FROM TABLE <lg_del>.
+      DELETE (lv_table) FROM TABLE <lg_del>.
       IF sy-subrc <> 0.
         zcx_abapgit_exception=>raise( |Error deleting { lines( <lg_del> ) } records from table { iv_name }| ).
       ENDIF.
     ENDIF.
 
     IF lines( <lg_ins> ) > 0.
-      INSERT (iv_name) FROM TABLE <lg_ins>.
+      INSERT (lv_table) FROM TABLE <lg_ins>.
       IF sy-subrc <> 0.
         zcx_abapgit_exception=>raise( |Error inserting { lines( <lg_ins> ) } records into table { iv_name }| ).
       ENDIF.
     ENDIF.
 
     IF lines( <lg_upd> ) > 0.
-      UPDATE (iv_name) FROM TABLE <lg_upd>.
+      UPDATE (lv_table) FROM TABLE <lg_upd>.
       IF sy-subrc <> 0.
         zcx_abapgit_exception=>raise( |Error updating { lines( <lg_upd> ) } records into table { iv_name }| ).
       ENDIF.
@@ -335,9 +350,7 @@ DATA:
       ASSIGN ls_result-updates->* TO <lt_upd>.
 
       " No transport entries without any record changes
-      DATA temp3 TYPE xsdboolean.
-      temp3 = boolc( lines( <lt_ins> ) > 0 OR lines( <lt_upd> ) > 0 OR lines( <lt_del> ) > 0 ).
-      lv_changed = temp3.
+      lv_changed = xsdbool( lines( <lt_ins> ) > 0 OR lines( <lt_upd> ) > 0 OR lines( <lt_del> ) > 0 ).
 
       IF lv_changed = abap_true AND is_table_transported( ls_result-name ) = abap_true.
         IF zcl_abapgit_data_utils=>is_customizing_table( ls_result-name ) = abap_true.
