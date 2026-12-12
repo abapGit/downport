@@ -111,7 +111,9 @@ CLASS zcl_abapgit_object_pdts DEFINITION
         iv_table TYPE tabname
         iv_scope TYPE c
       EXPORTING
-        et_rows  TYPE STANDARD TABLE.
+        et_rows  TYPE STANDARD TABLE
+      RAISING
+        zcx_abapgit_exception.
 
     METHODS replace_rows
       IMPORTING
@@ -384,9 +386,7 @@ CLASS zcl_abapgit_object_pdts IMPLEMENTATION.
     ENDIF.
 
     lt_language_filter = mo_i18n_params->build_language_filter( ).
-    DATA temp1 TYPE xsdboolean.
-    temp1 = boolc( iv_langu IN lt_language_filter ).
-    rv_yes = temp1.
+    rv_yes = xsdbool( iv_langu IN lt_language_filter ).
 
   ENDMETHOD.
 
@@ -394,6 +394,7 @@ CLASS zcl_abapgit_object_pdts IMPLEMENTATION.
   METHOD read_rows.
 
     DATA: lv_where TYPE string,
+          lv_table TYPE string,
           lv_tabix TYPE i.
 
     FIELD-SYMBOLS: <ls_row>   TYPE any,
@@ -403,7 +404,16 @@ CLASS zcl_abapgit_object_pdts IMPLEMENTATION.
 
     lv_where = |OTYPE = '{ ms_objkey-otype }' AND OBJID = '{ ms_objkey-objid }'|.
 
-    SELECT * FROM (iv_table)
+    " Keep in this method: SAP CVA (check 1118) only accepts the check in the method of the dynamic SELECT
+    TRY.
+        lv_table = cl_abap_dyn_prg=>check_table_name_str(
+          val      = iv_table
+          packages = '' ).
+      CATCH cx_abap_not_a_table cx_abap_not_in_package.
+        zcx_abapgit_exception=>raise( |Invalid database table { iv_table }| ).
+    ENDTRY.
+
+    SELECT * FROM (lv_table)
       INTO TABLE et_rows
       WHERE (lv_where)
       ORDER BY PRIMARY KEY.
@@ -426,6 +436,7 @@ CLASS zcl_abapgit_object_pdts IMPLEMENTATION.
     ENDLOOP.
 
   ENDMETHOD.
+
 
   METHOD refresh_buffers.
 
@@ -499,6 +510,7 @@ CLASS zcl_abapgit_object_pdts IMPLEMENTATION.
     ENDIF.
 
   ENDMETHOD.
+
 
   METHOD serialize_container_texts.
 
@@ -630,11 +642,11 @@ CLASS zcl_abapgit_object_pdts IMPLEMENTATION.
           li_task       TYPE REF TO lif_task_definition.
 
     io_xml->read( EXPORTING iv_name = 'PDTS'
-      CHANGING cg_data = ls_task ).
+                  CHANGING  cg_data = ls_task ).
 
     li_task = lcl_task_definition=>create(
-                      iv_objid     = mv_objid
-                      is_task_data = ls_task ).
+      iv_objid     = mv_objid
+      is_task_data = ls_task ).
 
     IF zif_abapgit_object~exists( ) = abap_true.
       li_task->load_for_update( ).
@@ -658,9 +670,7 @@ CLASS zcl_abapgit_object_pdts IMPLEMENTATION.
     li_task->save( iv_package ).
     li_task->save_method_binding( ).
 
-    DATA temp2 TYPE xsdboolean.
-    temp2 = boolc( io_xml->get_metadata( )-version = c_serializer_version ).
-    lv_complete = temp2.
+    lv_complete = xsdbool( io_xml->get_metadata( )-version = c_serializer_version ).
 
     deserialize_container_texts( io_xml      = io_xml
                                  iv_complete = lv_complete ).
@@ -680,6 +690,7 @@ CLASS zcl_abapgit_object_pdts IMPLEMENTATION.
     rs_metadata-version = c_serializer_version.
 
   ENDMETHOD.
+
 
   METHOD zif_abapgit_object~serialize.
 

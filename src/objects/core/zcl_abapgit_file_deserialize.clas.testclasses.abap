@@ -36,7 +36,7 @@ CLASS ltcl_filter_files_to_deser IMPLEMENTATION.
 
   METHOD setup.
 
-    CREATE OBJECT mo_objects.
+    mo_objects = NEW #( ).
 
   ENDMETHOD.
 
@@ -238,6 +238,7 @@ CLASS ltcl_prio_deserialization DEFINITION FINAL FOR TESTING
       enho_before_enhc FOR TESTING RAISING cx_static_check,
       xslt_before_clas FOR TESTING RAISING cx_static_check,
       xslt_before_prog FOR TESTING RAISING cx_static_check,
+      pdws_after_dependencies FOR TESTING RAISING cx_static_check,
 
       given
         IMPORTING
@@ -259,7 +260,7 @@ ENDCLASS.
 CLASS ltcl_prio_deserialization IMPLEMENTATION.
 
   METHOD setup.
-    CREATE OBJECT mo_objects.
+    mo_objects = NEW #( ).
     mv_exp_output_tabix = 0.
   ENDMETHOD.
 
@@ -407,6 +408,28 @@ CLASS ltcl_prio_deserialization IMPLEMENTATION.
     check( 'PROG' ).
   ENDMETHOD.
 
+  METHOD pdws_after_dependencies.
+
+    DATA ls_output LIKE LINE OF mt_output.
+
+    given( 'PDWS' ).
+    given( 'PDTS' ).
+    given( 'CLAS' ).
+    given( 'INTF' ).
+    given( 'SOBJ' ).
+    when_deser_is_priorized( ).
+
+    cl_abap_unit_assert=>assert_equals(
+      exp = 5
+      act = lines( mt_output ) ).
+
+    READ TABLE mt_output INTO ls_output INDEX 5.
+    cl_abap_unit_assert=>assert_equals(
+      exp = 'PDWS'
+      act = ls_output-obj_type ).
+
+  ENDMETHOD.
+
   METHOD ddls_before_dcls.
     given( 'DCLS' ).
     given( 'DDLS' ).
@@ -434,7 +457,7 @@ CLASS ltcl_prio_deserialization IMPLEMENTATION.
 
     DATA lo_log TYPE REF TO zcl_abapgit_log.
 
-    CREATE OBJECT lo_log.
+    lo_log = NEW #( ).
 
     mt_output = mo_objects->prioritize_deser(
       ii_log     = lo_log

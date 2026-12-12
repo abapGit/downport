@@ -157,9 +157,8 @@ CLASS zcl_abapgit_data_deserializer IMPLEMENTATION.
 
   METHOD is_table_included_in_repo.
 
-    TYPES temp1 TYPE STANDARD TABLE OF devclass WITH DEFAULT KEY.
-DATA:
-      lt_packages TYPE temp1,
+    DATA:
+      lt_packages TYPE STANDARD TABLE OF devclass WITH DEFAULT KEY,
       lv_package  TYPE devclass.
 
     lt_packages = zcl_abapgit_factory=>get_sap_package( iv_package )->list_subpackages( ).
@@ -170,9 +169,7 @@ DATA:
       iv_obj_name = |{ iv_tabname }| ).
 
     READ TABLE lt_packages TRANSPORTING NO FIELDS WITH TABLE KEY table_line = lv_package.
-    DATA temp2 TYPE xsdboolean.
-    temp2 = boolc( sy-subrc = 0 ).
-    rv_is_included = temp2.
+    rv_is_included = xsdbool( sy-subrc = 0 ).
 
   ENDMETHOD.
 
@@ -240,6 +237,7 @@ DATA:
 
     FIELD-SYMBOLS <lg_tab> TYPE ANY TABLE.
 
+    " Keep in this method: SAP CVA (check 1118) only accepts the check in the method of the dynamic SELECT
     TRY.
         lv_table = cl_abap_dyn_prg=>check_table_name_str(
           val      = iv_name
@@ -272,6 +270,7 @@ DATA:
       zcx_abapgit_exception=>raise( |Table { iv_name } not found for data deserialization| ).
     ENDIF.
 
+    " Keep in this method: SAP CVA (check 1118) only accepts the check in the method of the dynamic SELECT
     TRY.
         lv_table = cl_abap_dyn_prg=>check_table_name_str(
           val      = iv_name
@@ -353,9 +352,7 @@ DATA:
       ASSIGN ls_result-updates->* TO <lt_upd>.
 
       " No transport entries without any record changes
-      DATA temp3 TYPE xsdboolean.
-      temp3 = boolc( lines( <lt_ins> ) > 0 OR lines( <lt_upd> ) > 0 OR lines( <lt_del> ) > 0 ).
-      lv_changed = temp3.
+      lv_changed = xsdbool( lines( <lt_ins> ) > 0 OR lines( <lt_upd> ) > 0 OR lines( <lt_del> ) > 0 ).
 
       IF lv_changed = abap_true AND is_table_transported( ls_result-name ) = abap_true.
         IF zcl_abapgit_data_utils=>is_customizing_table( ls_result-name ) = abap_true.

@@ -109,9 +109,9 @@ CLASS zcl_abapgit_pr_enumerator IMPLEMENTATION.
       IF lv_host <> 'github.com'.
         lv_ghe_host = lv_host.
       ENDIF.
-      CREATE OBJECT ri_provider TYPE zcl_abapgit_pr_enum_github EXPORTING iv_user_and_repo = |{ lv_user }/{ lv_repo }|
-                                                                          ii_http_agent = li_agent
-                                                                          iv_ghe_host = lv_ghe_host.
+      ri_provider = NEW zcl_abapgit_pr_enum_github( iv_user_and_repo = |{ lv_user }/{ lv_repo }|
+                                                    ii_http_agent = li_agent
+                                                    iv_ghe_host = lv_ghe_host ).
     ENDIF.
 
 * used in integration testing, see /test/ folder
@@ -119,8 +119,8 @@ CLASS zcl_abapgit_pr_enumerator IMPLEMENTATION.
       IN iv_repo_url
       SUBMATCHES lv_user lv_repo ##REGEX_POSIX.
     IF sy-subrc = 0.
-      CREATE OBJECT ri_provider TYPE zcl_abapgit_pr_enum_gitea EXPORTING iv_user_and_repo = |{ lv_user }/{ lv_repo }|
-                                                                         ii_http_agent = li_agent.
+      ri_provider = NEW zcl_abapgit_pr_enum_gitea( iv_user_and_repo = |{ lv_user }/{ lv_repo }|
+                                                   ii_http_agent = li_agent ).
     ENDIF.
 
     " TODO somewhen more providers
@@ -159,6 +159,6 @@ CLASS zcl_abapgit_pr_enumerator IMPLEMENTATION.
 
 
   METHOD new.
-    CREATE OBJECT ro_instance EXPORTING iv_url = iv_url.
+    ro_instance = NEW #( iv_url = iv_url ).
   ENDMETHOD.
 ENDCLASS.

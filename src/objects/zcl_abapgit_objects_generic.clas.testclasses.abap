@@ -13,7 +13,23 @@ CLASS ltcl_test DEFINITION FOR TESTING
       get_where_clause_composite FOR TESTING RAISING zcx_abapgit_exception,
       get_where_clause_multi_comp FOR TESTING RAISING zcx_abapgit_exception,
       get_where_clause_suffix FOR TESTING RAISING zcx_abapgit_exception,
-      get_where_clause_like_escape FOR TESTING RAISING zcx_abapgit_exception.
+      get_where_clause_like_escape FOR TESTING RAISING zcx_abapgit_exception,
+      objnamelen_pad_within_field FOR TESTING RAISING zcx_abapgit_exception,
+      objnamelen_pad_keeps_literal FOR TESTING RAISING zcx_abapgit_exception,
+      objnamelen_spill_next_field FOR TESTING RAISING zcx_abapgit_exception,
+      objnamelen_spill_wildcard FOR TESTING RAISING zcx_abapgit_exception,
+      objnamelen_initial FOR TESTING RAISING zcx_abapgit_exception,
+      objnamelen_name_longer FOR TESTING RAISING zcx_abapgit_exception.
+
+    METHODS create_cut_tadir
+      IMPORTING
+        iv_obj_name   TYPE csequence
+        iv_objnamelen TYPE objh-objnamelen
+        iv_tobjkey    TYPE objsl-tobjkey
+      RETURNING
+        VALUE(ro_cut) TYPE REF TO zcl_abapgit_objects_generic
+      RAISING
+        zcx_abapgit_exception.
 
 ENDCLASS.
 
@@ -30,9 +46,9 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_item-obj_type = 'ASFC'.
     ls_item-obj_name = 'SAP_AS_TEST_001'.
 
-    CREATE OBJECT lo_cut EXPORTING is_item = ls_item.
+    lo_cut = NEW #( is_item = ls_item ).
 
-    CREATE OBJECT li_xml TYPE zcl_abapgit_xml_output.
+    li_xml = NEW zcl_abapgit_xml_output( ).
 
     lo_cut->serialize( li_xml ).
 * checks that it does not dump
@@ -48,8 +64,8 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_item-obj_type = 'ACGR'.
     ls_item-obj_name = 'SAP_BC_BASIS_ADMIN'.
 
-    CREATE OBJECT lo_cut EXPORTING is_item = ls_item
-                                   iv_language = zif_abapgit_definitions=>c_english.
+    lo_cut = NEW #( is_item = ls_item
+                    iv_language = zif_abapgit_definitions=>c_english ).
 
     cl_abap_unit_assert=>assert_equals(
       exp = 'AGR_DEFINE'
@@ -68,8 +84,8 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_item-obj_type = 'ACGR'.
     ls_item-obj_name = 'SAP_BC_BASIS_ADMIN'.
 
-    CREATE OBJECT lo_cut EXPORTING is_item = ls_item
-                                   iv_language = zif_abapgit_definitions=>c_english.
+    lo_cut = NEW #( is_item = ls_item
+                    iv_language = zif_abapgit_definitions=>c_english ).
 
     lt_key_fields = lo_cut->get_key_fields( 'AGR_HIER' ).
 
@@ -94,8 +110,8 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_item-obj_type = 'NSPC'.
     ls_item-obj_name = '/BIC/'.
 
-    CREATE OBJECT lo_cut EXPORTING is_item = ls_item
-                                   iv_language = zif_abapgit_definitions=>c_english.
+    lo_cut = NEW #( is_item = ls_item
+                    iv_language = zif_abapgit_definitions=>c_english ).
 
     cl_abap_unit_assert=>assert_equals(
       exp = `NAMESPACE = '/BIC/'`
@@ -117,8 +133,8 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_item-obj_type = 'PDWS'.
     ls_item-obj_name = '90000001'.
 
-    CREATE OBJECT lo_cut EXPORTING is_item = ls_item
-                                   iv_language = zif_abapgit_definitions=>c_english.
+    lo_cut = NEW #( is_item = ls_item
+                    iv_language = zif_abapgit_definitions=>c_english ).
 
     cl_abap_unit_assert=>assert_equals(
       exp = `OTYPE = 'WS' AND OBJID = '90000001'`
@@ -149,8 +165,8 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_item-obj_name+32 = '09'.
     ls_item-obj_name+34 = 'TEST'.
 
-    CREATE OBJECT lo_cut EXPORTING is_item = ls_item
-                                   iv_language = zif_abapgit_definitions=>c_english.
+    lo_cut = NEW #( is_item = ls_item
+                    iv_language = zif_abapgit_definitions=>c_english ).
 
     cl_abap_unit_assert=>assert_equals(
       exp = `CONFIG_ID = 'WDR_CHIP_TEST' AND CONFIG_TYPE = '09' AND CONFIG_VAR = 'TEST'`
@@ -159,8 +175,8 @@ CLASS ltcl_test IMPLEMENTATION.
 *   Empty CONFIG_VAR must not shift /L into CONFIG_VAR on WDY_CONFIG_DATT ('/&/L')
     CLEAR ls_item-obj_name+34(6).
 
-    CREATE OBJECT lo_cut EXPORTING is_item = ls_item
-                                   iv_language = zif_abapgit_definitions=>c_english.
+    lo_cut = NEW #( is_item = ls_item
+                    iv_language = zif_abapgit_definitions=>c_english ).
 
     cl_abap_unit_assert=>assert_equals(
       exp = `CONFIG_ID = 'WDR_CHIP_TEST' AND CONFIG_TYPE = '09' AND CONFIG_VAR = ''`
@@ -177,8 +193,8 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_item-obj_type = 'ASFC'.
     ls_item-obj_name = 'SAP_AS_TEST_002'.
 
-    CREATE OBJECT lo_cut EXPORTING is_item = ls_item
-                                   iv_language = zif_abapgit_definitions=>c_english.
+    lo_cut = NEW #( is_item = ls_item
+                    iv_language = zif_abapgit_definitions=>c_english ).
 
     cl_abap_unit_assert=>assert_equals(
       exp = `ARCHINDEX = 'SAP_AS_TEST_002' AND ITYPE = 'S'`
@@ -200,12 +216,108 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_item-obj_type = 'AQQU'.
     ls_item-obj_name = 'MIRO        MIRO_PO'.
 
-    CREATE OBJECT lo_cut EXPORTING is_item = ls_item
-                                   iv_language = zif_abapgit_definitions=>c_english.
+    lo_cut = NEW #( is_item = ls_item
+                    iv_language = zif_abapgit_definitions=>c_english ).
 
     cl_abap_unit_assert=>assert_equals(
       exp = `RELID = 'AQ' AND SRTFD LIKE 'QUMIRO        MIRO#_PO       %' ESCAPE '#'`
       act = lo_cut->get_where_clause( 'AQGDB' ) ).
+
+  ENDMETHOD.
+
+  METHOD create_cut_tadir.
+
+    DATA: ls_item         TYPE zif_abapgit_definitions=>ty_item,
+          ls_object_table TYPE objsl.
+
+*   Any logical transport object works for construction, OBJNAMELEN and the key mask
+*   are replaced below. TADIR has the stable key PGMID (C4), OBJECT (C4), OBJ_NAME (C40).
+    ls_item-obj_type = 'NSPC'.
+    ls_item-obj_name = iv_obj_name.
+
+    ro_cut = NEW #( is_item = ls_item
+                    iv_language = zif_abapgit_definitions=>c_english ).
+
+    ro_cut->ms_object_header-objnamelen = iv_objnamelen.
+
+    ls_object_table-tobj_name = 'TADIR'.
+    ls_object_table-tobjkey   = iv_tobjkey.
+    CLEAR ro_cut->mt_object_table.
+    APPEND ls_object_table TO ro_cut->mt_object_table.
+
+  ENDMETHOD.
+
+  METHOD objnamelen_pad_within_field.
+
+*   Name shorter than OBJNAMELEN, padding stays inside OBJ_NAME: no extra condition
+    cl_abap_unit_assert=>assert_equals(
+      exp = `PGMID = 'R3TR' AND OBJECT = 'PROG' AND OBJ_NAME = 'ZTEST'`
+      act = create_cut_tadir(
+        iv_obj_name   = 'ZTEST'
+        iv_objnamelen = 40
+        iv_tobjkey    = 'R3TRPROG/&' )->get_where_clause( 'TADIR' ) ).
+
+  ENDMETHOD.
+
+  METHOD objnamelen_pad_keeps_literal.
+
+*   Padding to OBJNAMELEN keeps a literal after /& aligned to its own field.
+*   Without padding, 'ZTEST' would shift into OBJECT.
+    cl_abap_unit_assert=>assert_equals(
+      exp = `PGMID = 'R3TR' AND OBJECT = 'PRO' AND OBJ_NAME = 'ZTEST'`
+      act = create_cut_tadir(
+        iv_obj_name   = 'PRO'
+        iv_objnamelen = 4
+        iv_tobjkey    = 'R3TR/&ZTEST' )->get_where_clause( 'TADIR' ) ).
+
+  ENDMETHOD.
+
+  METHOD objnamelen_spill_next_field.
+
+*   OBJNAMELEN longer than the name field: the padding lands in the next key field,
+*   which is then restricted to initial. Pins the current behavior when OBJNAMELEN exceeds the key field length.
+    cl_abap_unit_assert=>assert_equals(
+      exp = `PGMID = 'R3TR' AND OBJECT = ''`
+      act = create_cut_tadir(
+        iv_obj_name   = 'R3TR'
+        iv_objnamelen = 8
+        iv_tobjkey    = '/&' )->get_where_clause( 'TADIR' ) ).
+
+  ENDMETHOD.
+
+  METHOD objnamelen_spill_wildcard.
+
+*   Same as above with /*, padding ends inside OBJECT: blanks kept in the LIKE prefix
+    cl_abap_unit_assert=>assert_equals(
+      exp = `PGMID = 'R3TR' AND OBJECT LIKE '  %' ESCAPE '#'`
+      act = create_cut_tadir(
+        iv_obj_name   = 'R3TR'
+        iv_objnamelen = 6
+        iv_tobjkey    = '/&/*' )->get_where_clause( 'TADIR' ) ).
+
+  ENDMETHOD.
+
+  METHOD objnamelen_initial.
+
+*   No OBJNAMELEN maintained: the name is used with its actual length, no padding
+    cl_abap_unit_assert=>assert_equals(
+      exp = `PGMID = 'ABZZ'`
+      act = create_cut_tadir(
+        iv_obj_name   = 'AB'
+        iv_objnamelen = 0
+        iv_tobjkey    = '/&ZZ' )->get_where_clause( 'TADIR' ) ).
+
+  ENDMETHOD.
+
+  METHOD objnamelen_name_longer.
+
+*   Name longer than OBJNAMELEN: the full name is used, nothing is truncated
+    cl_abap_unit_assert=>assert_equals(
+      exp = `PGMID = 'R3TR' AND OBJECT = 'PROG'`
+      act = create_cut_tadir(
+        iv_obj_name   = 'R3TR'
+        iv_objnamelen = 2
+        iv_tobjkey    = '/&PROG' )->get_where_clause( 'TADIR' ) ).
 
   ENDMETHOD.
 

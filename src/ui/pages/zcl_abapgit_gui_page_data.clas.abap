@@ -253,15 +253,15 @@ CLASS zcl_abapgit_gui_page_data IMPLEMENTATION.
 
     super->constructor( ).
 
-    CREATE OBJECT mo_validation_log.
-    CREATE OBJECT mo_form_data.
+    mo_validation_log = NEW #( ).
+    mo_form_data = NEW #( ).
 
     mo_form = get_form_schema( ).
     mo_form_util = zcl_abapgit_html_form_utils=>create( mo_form ).
 
     mi_repo = zcl_abapgit_repo_srv=>get_instance( )->get( iv_key ).
 
-    CREATE OBJECT mi_config TYPE zcl_abapgit_data_config.
+    mi_config = NEW zcl_abapgit_data_config( ).
     config_load( ).
 
   ENDMETHOD.
@@ -271,7 +271,7 @@ CLASS zcl_abapgit_gui_page_data IMPLEMENTATION.
 
     DATA lo_component TYPE REF TO zcl_abapgit_gui_page_data.
 
-    CREATE OBJECT lo_component EXPORTING iv_key = iv_key.
+    lo_component = NEW #( iv_key = iv_key ).
 
     ri_page = zcl_abapgit_gui_page_hoc=>create(
       iv_page_title         = 'Data Config'
@@ -354,7 +354,7 @@ CLASS zcl_abapgit_gui_page_data IMPLEMENTATION.
     DATA ls_config LIKE LINE OF lt_configs.
     DATA lv_form_id TYPE string.
 
-    CREATE OBJECT ri_html TYPE zcl_abapgit_html.
+    ri_html = NEW zcl_abapgit_html( ).
 
     lt_configs = mi_config->get_configs( ).
 
@@ -365,7 +365,7 @@ CLASS zcl_abapgit_gui_page_data IMPLEMENTATION.
         with = '_'
         occ  = 0 ).
       lo_form = zcl_abapgit_html_form=>create( iv_form_id = lv_form_id ).
-      CREATE OBJECT lo_form_data.
+      lo_form_data = NEW #( ).
 
       lo_form_data->set(
         iv_key = c_id-table
@@ -413,7 +413,7 @@ CLASS zcl_abapgit_gui_page_data IMPLEMENTATION.
 
   METHOD render_for_new_config.
 
-    CREATE OBJECT ri_html TYPE zcl_abapgit_html.
+    ri_html = NEW zcl_abapgit_html( ).
 
     IF mv_validation_tab IS INITIAL.
       ri_html->add( mo_form->render(
@@ -472,17 +472,36 @@ CLASS zcl_abapgit_gui_page_data IMPLEMENTATION.
   METHOD validate_where_clause.
 
     DATA:
+      lv_table TYPE string,
       lv_where TYPE string,
       lv_count TYPE i,
       lv_total TYPE i,
       lx_error TYPE REF TO cx_root.
 
+    " Keep in this method: SAP CVA (check 1118) only accepts the check in the method of the dynamic SELECT
+    TRY.
+        lv_table = cl_abap_dyn_prg=>check_table_name_str(
+          val      = iv_table_name
+          packages = '' ).
+      CATCH cx_abap_not_a_table cx_abap_not_in_package.
+        zcx_abapgit_exception=>raise( |Invalid database table { iv_table_name }| ).
+    ENDTRY.
+
+    TRY.
+        zcl_abapgit_utils=>check_table_display_auth( lv_table ).
+      CATCH zcx_abapgit_exception INTO lx_error.
+        co_validation_log->set(
+          iv_key = c_id-table
+          iv_val = lx_error->get_text( ) ).
+        RETURN.
+    ENDTRY.
+
     TRY.
         IF it_where IS INITIAL.
-          SELECT COUNT(*) FROM (iv_table_name) INTO lv_total.
+          SELECT COUNT(*) FROM (lv_table) INTO lv_total.
         ELSE.
           LOOP AT it_where INTO lv_where.
-            SELECT COUNT(*) FROM (iv_table_name) INTO lv_count WHERE (lv_where).
+            SELECT COUNT(*) FROM (lv_table) INTO lv_count WHERE (lv_where).
             lv_total = lv_total + lv_count.
           ENDLOOP.
         ENDIF.
@@ -569,7 +588,7 @@ CLASS zcl_abapgit_gui_page_data IMPLEMENTATION.
 
     register_handlers( ).
 
-    CREATE OBJECT ri_html TYPE zcl_abapgit_html.
+    ri_html = NEW zcl_abapgit_html( ).
 
     ri_html->add( '<div class="repo">' ).
     ri_html->add( render_for_existing_config( ) ).
