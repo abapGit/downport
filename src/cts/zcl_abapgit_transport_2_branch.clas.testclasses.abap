@@ -131,11 +131,11 @@ CLASS ltcl_transport_2_branch IMPLEMENTATION.
 
   METHOD setup.
     mi_prev_user = zcl_abapgit_persist_factory=>get_user( ).
-    mo_user = NEW #( ).
+    CREATE OBJECT mo_user.
     zcl_abapgit_persist_injector=>set_current_user( mo_user ).
-    mo_record = NEW #( ).
+    CREATE OBJECT mo_record.
     zcl_abapgit_env_injector=>set_user_record( mo_record ).
-    mo_cut = NEW #( ).
+    CREATE OBJECT mo_cut.
   ENDMETHOD.
 
   METHOD teardown.
