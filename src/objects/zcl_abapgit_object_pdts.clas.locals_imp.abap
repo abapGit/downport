@@ -76,7 +76,7 @@ CLASS lcl_task_definition IMPLEMENTATION.
 
     DATA lo_taskdef TYPE REF TO lcl_task_definition.
 
-    CREATE OBJECT lo_taskdef.
+    lo_taskdef = NEW #( ).
     lo_taskdef->mv_objid = iv_objid.
     lo_taskdef->supply_instance( ).
 
@@ -201,7 +201,13 @@ CLASS lcl_task_definition IMPLEMENTATION.
     DATA: li_container       TYPE REF TO if_swf_cnt_element_access_1,
           lt_user_elements   TYPE swfdnamtab,
           lt_system_elements TYPE swfdnamtab,
-          lv_element         TYPE swfdname.
+          lv_element         TYPE swfdname,
+          lv_props           TYPE swfdbits64.
+
+    " Values of type-pool SWFCN: swfut_property_11 and swfut_property_32 (TYPE swfdbits32)
+    " widened to 8 bytes, i.e. padded with zeros on the right
+    CONSTANTS: lc_prop_dataref TYPE swfdbits64 VALUE '0020000000000000', "swfcn_p_dataref
+               lc_prop_is_null TYPE swfdbits64 VALUE '0000000100000000'. "swfcn_p_is_null
 
     li_container = mo_taskdef->container.
 
@@ -214,13 +220,18 @@ CLASS lcl_task_definition IMPLEMENTATION.
 
     LOOP AT lt_system_elements INTO lv_element.
       READ TABLE lt_user_elements WITH KEY table_line = lv_element TRANSPORTING NO FIELDS.
-      IF sy-subrc <> 0.
-        TRY.
+      TRY.
+          IF sy-subrc <> 0.
             li_container->element_remove( name = lv_element ).
-          CATCH cx_swf_cnt_container ##NO_HANDLER.
-            "Shouldn't happen, doesn't matter if it does
-        ENDTRY.
-      ENDIF.
+          ELSE.
+            lv_props = li_container->element_get_props( name = lv_element ).
+            IF lv_props O lc_prop_dataref AND lv_props O lc_prop_is_null.
+              li_container->element_remove( name = lv_element ).
+            ENDIF.
+          ENDIF.
+        CATCH cx_swf_cnt_container ##NO_HANDLER.
+          "Shouldn't happen, doesn't matter if it does
+      ENDTRY.
     ENDLOOP.
 
     ri_result ?= li_container.
@@ -230,7 +241,7 @@ CLASS lcl_task_definition IMPLEMENTATION.
   METHOD create.
     DATA lo_task TYPE REF TO lcl_task_definition.
 
-    CREATE OBJECT lo_task TYPE lcl_task_definition.
+    lo_task = NEW lcl_task_definition( ).
     lo_task->mv_objid = iv_objid.
     lo_task->ms_task = is_task_data.
     ri_result = lo_task.
