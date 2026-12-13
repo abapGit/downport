@@ -132,13 +132,11 @@ CLASS zcl_abapgit_object_doma IMPLEMENTATION.
 
   METHOD deserialize_texts.
 
-    TYPES temp1 TYPE TABLE OF dd07v.
-TYPES temp2 TYPE TABLE OF langu.
-DATA: lv_name       TYPE ddobjname,
+    DATA: lv_name       TYPE ddobjname,
           lv_valpos     TYPE dd07v-valpos,
           ls_dd01v_tmp  TYPE dd01v,
-          lt_dd07v_tmp  TYPE temp1,
-          lt_i18n_langs TYPE temp2,
+          lt_dd07v_tmp  TYPE TABLE OF dd07v,
+          lt_i18n_langs TYPE TABLE OF langu,
           lt_dd01_texts TYPE ty_dd01_texts,
           lt_dd07_texts TYPE ty_dd07_texts.
 
@@ -238,20 +236,27 @@ DATA: lv_name       TYPE ddobjname,
 
   METHOD serialize_texts.
 
-    TYPES temp3 TYPE TABLE OF dd07v.
-TYPES temp4 TYPE TABLE OF langu.
-DATA: lv_name            TYPE ddobjname,
-          lv_index           TYPE i,
-          ls_dd01v           TYPE dd01v,
-          lt_dd07v           TYPE temp3,
-          lt_i18n_langs      TYPE temp4,
+    TYPES:
+      BEGIN OF ty_dd07t,
+        valpos     TYPE dd07t-valpos,
+        ddlanguage TYPE dd07t-ddlanguage,
+        ddtext     TYPE dd07t-ddtext,
+        domval_ld  TYPE dd07t-domval_ld,
+        domval_hd  TYPE dd07t-domval_hd,
+      END OF ty_dd07t.
+
+    DATA: lv_name            TYPE ddobjname,
+          lt_dd01t           TYPE ty_dd01_texts,
+          lt_dd07t           TYPE STANDARD TABLE OF ty_dd07t WITH DEFAULT KEY,
+          lt_i18n_langs      TYPE TABLE OF langu,
           lt_dd01_texts      TYPE ty_dd01_texts,
           lt_dd07_texts      TYPE ty_dd07_texts,
           lt_language_filter TYPE zif_abapgit_environment=>ty_system_language_filter.
 
     FIELD-SYMBOLS: <lv_lang>      LIKE LINE OF lt_i18n_langs,
-                   <ls_dd07v>     LIKE LINE OF lt_dd07v,
-                   <ls_dd07v_tmp> LIKE LINE OF lt_dd07v,
+                   <ls_dd01t>     LIKE LINE OF lt_dd01t,
+                   <ls_dd07t>     LIKE LINE OF lt_dd07t,
+                   <ls_dd07v>     LIKE LINE OF it_dd07v,
                    <ls_dd01_text> LIKE LINE OF lt_dd01_texts,
                    <ls_dd07_text> LIKE LINE OF lt_dd07_texts.
 
@@ -264,68 +269,70 @@ DATA: lv_name            TYPE ddobjname,
     " Collect additional languages, skip main lang - it was serialized already
     lt_language_filter = mo_i18n_params->build_language_filter( ).
 
-    SELECT DISTINCT ddlanguage AS langu INTO TABLE lt_i18n_langs
-      FROM dd01v
+    SELECT ddlanguage ddtext
+      FROM dd01t
+      INTO TABLE lt_dd01t
       WHERE domname = lv_name
       AND ddlanguage IN lt_language_filter
       AND ddlanguage <> mv_language
-      ORDER BY langu.                                     "#EC CI_SUBRC
+      AND as4local = 'A'
+      AND as4vers = '0000'
+      ORDER BY PRIMARY KEY.                               "#EC CI_SUBRC
 
-    SELECT DISTINCT ddlanguage AS langu APPENDING TABLE lt_i18n_langs
-      FROM dd07v
-      WHERE domname = lv_name
-      AND ddlanguage IN lt_language_filter
-      AND ddlanguage <> mv_language
-      ORDER BY langu.                                     "#EC CI_SUBRC
+    LOOP AT lt_dd01t ASSIGNING <ls_dd01t>.
+      APPEND <ls_dd01t>-ddlanguage TO lt_i18n_langs.
+    ENDLOOP.
 
-    SORT lt_i18n_langs.
+    IF it_dd07v IS NOT INITIAL.
+      SELECT valpos ddlanguage ddtext domval_ld domval_hd
+        FROM dd07t
+        INTO TABLE lt_dd07t
+        WHERE domname = lv_name
+        AND ddlanguage IN lt_language_filter
+        AND ddlanguage <> mv_language
+        AND as4local = 'A'
+        AND as4vers = '0000'
+        ORDER BY PRIMARY KEY.             "#EC CI_SUBRC "#EC CI_GENBUFF
+
+      LOOP AT lt_dd07t ASSIGNING <ls_dd07t>.
+        READ TABLE it_dd07v WITH KEY valpos = <ls_dd07t>-valpos TRANSPORTING NO FIELDS.
+        IF sy-subrc = 0.
+          APPEND <ls_dd07t>-ddlanguage TO lt_i18n_langs.
+        ENDIF.
+      ENDLOOP.
+    ENDIF.
+
+    SORT lt_i18n_langs ASCENDING.
     DELETE ADJACENT DUPLICATES FROM lt_i18n_langs.
+    SORT lt_dd01t BY ddlanguage ASCENDING.
+    SORT lt_dd07t BY ddlanguage ASCENDING valpos ASCENDING.
 
     LOOP AT lt_i18n_langs ASSIGNING <lv_lang>.
-      lv_index = sy-tabix.
-
-      CALL FUNCTION 'DDIF_DOMA_GET'
-        EXPORTING
-          name          = lv_name
-          langu         = <lv_lang>
-        IMPORTING
-          dd01v_wa      = ls_dd01v
-        TABLES
-          dd07v_tab     = lt_dd07v
-        EXCEPTIONS
-          illegal_input = 1
-          OTHERS        = 2.
-      IF sy-subrc <> 0.
-        DELETE lt_i18n_langs INDEX lv_index. " Don't save this lang
-        CONTINUE.
-      ENDIF.
-
-      IF ls_dd01v-ddlanguage IS INITIAL.
-        ls_dd01v-ddlanguage = <lv_lang>.
-      ENDIF.
-
       APPEND INITIAL LINE TO lt_dd01_texts ASSIGNING <ls_dd01_text>.
-      MOVE-CORRESPONDING ls_dd01v TO <ls_dd01_text>.
+      READ TABLE lt_dd01t ASSIGNING <ls_dd01t> WITH KEY ddlanguage = <lv_lang> BINARY SEARCH.
+      IF sy-subrc = 0.
+        <ls_dd01_text> = <ls_dd01t>.
+      ELSE.
+        <ls_dd01_text>-ddlanguage = <lv_lang>.
+      ENDIF.
 
       " Process main language entries and find corresponding translation
       LOOP AT it_dd07v ASSIGNING <ls_dd07v> WHERE NOT ddlanguage IS INITIAL.
         APPEND INITIAL LINE TO lt_dd07_texts ASSIGNING <ls_dd07_text>.
-        READ TABLE lt_dd07v ASSIGNING <ls_dd07v_tmp>
-          WITH KEY ddlanguage = <lv_lang> domvalue_l = <ls_dd07v>-domvalue_l domvalue_h = <ls_dd07v>-domvalue_h.
+        MOVE-CORRESPONDING <ls_dd07v> TO <ls_dd07_text>.
+        <ls_dd07_text>-ddlanguage = <lv_lang>.
+        READ TABLE lt_dd07t ASSIGNING <ls_dd07t>
+          WITH KEY ddlanguage = <lv_lang> valpos = <ls_dd07v>-valpos BINARY SEARCH.
         IF sy-subrc = 0.
-          MOVE-CORRESPONDING <ls_dd07v_tmp> TO <ls_dd07_text>.
+          <ls_dd07_text>-ddtext    = <ls_dd07t>-ddtext.
+          <ls_dd07_text>-domval_ld = <ls_dd07t>-domval_ld.
+          <ls_dd07_text>-domval_hd = <ls_dd07t>-domval_hd.
         ELSE.
-          " no translation -> keep entry but clear texts
-          MOVE-CORRESPONDING <ls_dd07v> TO <ls_dd07_text>.
-          <ls_dd07_text>-ddlanguage = <lv_lang>.
           CLEAR: <ls_dd07_text>-ddtext, <ls_dd07_text>-domval_ld, <ls_dd07_text>-domval_hd.
         ENDIF.
       ENDLOOP.
-
     ENDLOOP.
 
-    SORT lt_i18n_langs ASCENDING.
-    SORT lt_dd01_texts BY ddlanguage ASCENDING.
     SORT lt_dd07_texts BY valpos ASCENDING ddlanguage ASCENDING.
 
     ii_xml->add( iv_name = 'I18N_LANGS'
@@ -372,12 +379,11 @@ DATA: lv_name            TYPE ddobjname,
 * package SEDD
 * package SDIC
 
-    TYPES temp5 TYPE TABLE OF dd07v.
-DATA: lv_name  TYPE ddobjname,
+    DATA: lv_name  TYPE ddobjname,
           lv_done  TYPE abap_bool,
           ls_dd01v TYPE dd01v,
           ls_extra TYPE ty_extra,
-          lt_dd07v TYPE temp5,
+          lt_dd07v TYPE TABLE OF dd07v,
           lv_json  TYPE xstring.
 
     FIELD-SYMBOLS <ls_dd07v> TYPE dd07v.
@@ -482,9 +488,7 @@ DATA: lv_name  TYPE ddobjname,
 
     SELECT SINGLE domname FROM dd01l INTO lv_domname
       WHERE domname = ms_item-obj_name.
-    DATA temp1 TYPE xsdboolean.
-    temp1 = boolc( sy-subrc = 0 ).
-    rv_bool = temp1.
+    rv_bool = xsdbool( sy-subrc = 0 ).
 
   ENDMETHOD.
 
@@ -539,13 +543,12 @@ DATA: lv_name  TYPE ddobjname,
 
   METHOD zif_abapgit_object~serialize.
 
-    TYPES temp6 TYPE TABLE OF dd07v.
-DATA: lv_name    TYPE ddobjname,
+    DATA: lv_name    TYPE ddobjname,
           lv_state   TYPE ddgotstate,
           ls_dd01v   TYPE dd01v,
           ls_extra   TYPE ty_extra,
           lv_masklen TYPE c LENGTH 4,
-          lt_dd07v   TYPE temp6,
+          lt_dd07v   TYPE TABLE OF dd07v,
           lv_json    TYPE xstring.
 
     FIELD-SYMBOLS <ls_dd07v> TYPE dd07v.

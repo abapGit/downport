@@ -81,10 +81,9 @@ CLASS zcl_abapgit_object_dtel IMPLEMENTATION.
 
   METHOD deserialize_texts.
 
-    TYPES temp1 TYPE TABLE OF langu.
-DATA: lv_name       TYPE ddobjname,
+    DATA: lv_name       TYPE ddobjname,
           ls_dd04v_tmp  TYPE dd04v,
-          lt_i18n_langs TYPE temp1,
+          lt_i18n_langs TYPE TABLE OF langu,
           lt_dd04_texts TYPE ty_dd04_texts.
 
     FIELD-SYMBOLS: <lv_lang>      LIKE LINE OF lt_i18n_langs,
@@ -134,16 +133,12 @@ DATA: lv_name       TYPE ddobjname,
 
   METHOD serialize_texts.
 
-    TYPES temp2 TYPE TABLE OF langu.
-DATA: lv_name            TYPE ddobjname,
-          lv_index           TYPE i,
-          ls_dd04v           TYPE dd04v,
+    DATA: lv_name            TYPE ddobjname,
           lt_dd04_texts      TYPE ty_dd04_texts,
-          lt_i18n_langs      TYPE temp2,
+          lt_i18n_langs      TYPE TABLE OF langu,
           lt_language_filter TYPE zif_abapgit_environment=>ty_system_language_filter.
 
-    FIELD-SYMBOLS: <lv_lang>      LIKE LINE OF lt_i18n_langs,
-                   <ls_dd04_text> LIKE LINE OF lt_dd04_texts.
+    FIELD-SYMBOLS <ls_dd04_text> LIKE LINE OF lt_dd04_texts.
 
     IF mo_i18n_params->ms_params-main_language_only = abap_true.
       RETURN.
@@ -154,36 +149,19 @@ DATA: lv_name            TYPE ddobjname,
     " Collect additional languages, skip main lang - it was serialized already
     lt_language_filter = mo_i18n_params->build_language_filter( ).
 
-    SELECT DISTINCT ddlanguage AS langu INTO TABLE lt_i18n_langs
-      FROM dd04v
+    SELECT ddlanguage ddtext reptext scrtext_s scrtext_m scrtext_l
+      FROM dd04t
+      INTO TABLE lt_dd04_texts
       WHERE rollname = lv_name
       AND ddlanguage IN lt_language_filter
       AND ddlanguage <> mv_language
-      ORDER BY langu.                                     "#EC CI_SUBRC
+      AND as4local = 'A'
+      AND as4vers = '0000'
+      ORDER BY PRIMARY KEY.                               "#EC CI_SUBRC
 
-    LOOP AT lt_i18n_langs ASSIGNING <lv_lang>.
-      lv_index = sy-tabix.
-      CALL FUNCTION 'DDIF_DTEL_GET'
-        EXPORTING
-          name          = lv_name
-          langu         = <lv_lang>
-        IMPORTING
-          dd04v_wa      = ls_dd04v
-        EXCEPTIONS
-          illegal_input = 1
-          OTHERS        = 2.
-      IF sy-subrc <> 0 OR ls_dd04v-ddlanguage IS INITIAL.
-        DELETE lt_i18n_langs INDEX lv_index. " Don't save this lang
-        CONTINUE.
-      ENDIF.
-
-      APPEND INITIAL LINE TO lt_dd04_texts ASSIGNING <ls_dd04_text>.
-      MOVE-CORRESPONDING ls_dd04v TO <ls_dd04_text>.
-
+    LOOP AT lt_dd04_texts ASSIGNING <ls_dd04_text>.
+      APPEND <ls_dd04_text>-ddlanguage TO lt_i18n_langs.
     ENDLOOP.
-
-    SORT lt_i18n_langs ASCENDING.
-    SORT lt_dd04_texts BY ddlanguage ASCENDING.
 
     ii_xml->add( iv_name = 'I18N_LANGS'
                  ig_data = lt_i18n_langs ).
@@ -334,9 +312,7 @@ DATA: lv_name            TYPE ddobjname,
       SELECT SINGLE rollname FROM dd04l INTO lv_rollname
         WHERE rollname = lv_rollname. "#EC CI_NOORDER
     ENDIF.
-    DATA temp1 TYPE xsdboolean.
-    temp1 = boolc( sy-subrc = 0 ).
-    rv_bool = temp1.
+    rv_bool = xsdbool( sy-subrc = 0 ).
 
   ENDMETHOD.
 
