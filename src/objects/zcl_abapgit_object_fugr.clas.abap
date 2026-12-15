@@ -214,12 +214,11 @@ CLASS zcl_abapgit_object_fugr IMPLEMENTATION.
 
   METHOD deserialize_functions.
 
-    TYPES temp1 TYPE TABLE OF abaptxt255.
-DATA: lv_include   TYPE rs38l-include,
+    DATA: lv_include   TYPE rs38l-include,
           lv_area      TYPE rs38l-area,
           lv_group     TYPE rs38l-area,
           lv_namespace TYPE rs38l-namespace,
-          lt_source    TYPE temp1,
+          lt_source    TYPE TABLE OF abaptxt255,
           lv_msg       TYPE string,
           lx_error     TYPE REF TO zcx_abapgit_exception.
 
@@ -413,13 +412,12 @@ DATA: lv_include   TYPE rs38l-include,
 
   METHOD deserialize_includes.
 
-    TYPES temp2 TYPE TABLE OF abaptxt255.
-DATA: lo_xml       TYPE REF TO zif_abapgit_xml_input,
+    DATA: lo_xml       TYPE REF TO zif_abapgit_xml_input,
           ls_progdir   TYPE zif_abapgit_sap_report=>ty_progdir,
           lt_includes  TYPE ty_sobj_name_tt,
           lt_tpool     TYPE textpool_table,
           lt_tpool_ext TYPE zif_abapgit_lang_definitions=>ty_tpool_tt,
-          lt_source    TYPE temp2,
+          lt_source    TYPE TABLE OF abaptxt255,
           lx_exc       TYPE REF TO zcx_abapgit_exception.
 
     FIELD-SYMBOLS: <lv_include> LIKE LINE OF lt_includes.
@@ -573,9 +571,8 @@ DATA: lo_xml       TYPE REF TO zif_abapgit_xml_input,
 
   METHOD functions.
 
-    TYPES temp3 TYPE STANDARD TABLE OF enlfdir.
-DATA: lv_area    TYPE rs38l-area,
-          lt_enlfdir TYPE temp3.
+    DATA: lv_area    TYPE rs38l-area,
+          lt_enlfdir TYPE STANDARD TABLE OF enlfdir.
     DATA lv_index TYPE i.
 
     FIELD-SYMBOLS: <ls_functab> TYPE LINE OF ty_rs38l_incl_tt,
@@ -667,16 +664,14 @@ DATA: lv_area    TYPE rs38l-area,
              progname TYPE reposrc-progname,
            END OF ty_reposrc.
 
-    TYPES temp4 TYPE STANDARD TABLE OF ty_reposrc WITH DEFAULT KEY.
-TYPES temp1 TYPE HASHED TABLE OF objname WITH UNIQUE KEY table_line.
-DATA: lt_reposrc        TYPE temp4,
+    DATA: lt_reposrc        TYPE STANDARD TABLE OF ty_reposrc WITH DEFAULT KEY,
           ls_reposrc        LIKE LINE OF lt_reposrc,
           lv_program        TYPE program,
           lv_maintviewname  LIKE LINE OF rt_includes,
           lv_offset_ns      TYPE i,
           lv_tabix          LIKE sy-tabix,
           lt_functab        TYPE ty_rs38l_incl_tt,
-          lt_tadir_includes TYPE temp1.
+          lt_tadir_includes TYPE HASHED TABLE OF objname WITH UNIQUE KEY table_line.
 
     FIELD-SYMBOLS: <lv_include> LIKE LINE OF rt_includes,
                    <ls_func>    LIKE LINE OF lt_functab.
@@ -931,9 +926,8 @@ DATA: lt_reposrc        TYPE temp4,
 
   METHOD serialize_functions.
 
-    TYPES temp6 TYPE TABLE OF rssource.
-DATA:
-      lt_source     TYPE temp6,
+    DATA:
+      lt_source     TYPE TABLE OF rssource,
       lt_functab    TYPE ty_rs38l_incl_tt,
       lt_new_source TYPE rsfb_source,
       ls_function   LIKE LINE OF rt_functions.
@@ -1018,27 +1012,81 @@ DATA:
 
   METHOD serialize_function_docs.
 
-    FIELD-SYMBOLS <ls_func> LIKE LINE OF it_functions.
+    DATA: lt_dokil      TYPE zif_abapgit_definitions=>ty_dokil_tt,
+          lt_dokil_part TYPE zif_abapgit_definitions=>ty_dokil_tt,
+          lt_func_range TYPE RANGE OF dokil-object,
+          ls_func_range LIKE LINE OF lt_func_range,
+          lv_prog_obj   TYPE dokil-object.
 
-    zcl_abapgit_factory=>get_longtexts( )->serialize(
-      iv_longtext_id = c_longtext_id_prog
-      iv_object_name = iv_prog_name
-      io_i18n_params = mo_i18n_params
-      ii_xml         = ii_xml ).
+    FIELD-SYMBOLS: <ls_func>  LIKE LINE OF it_functions,
+                   <ls_dokil> LIKE LINE OF lt_dokil.
+
+    " RE and FU/FX are read in two SELECTs: combined with OR, non-HANA databases may not use the primary key and scan DOKIL
+    lv_prog_obj = iv_prog_name.
+    SELECT * FROM dokil INTO TABLE lt_dokil
+      WHERE id = c_longtext_id_prog AND object = lv_prog_obj
+      ORDER BY PRIMARY KEY.
+    IF lt_dokil IS NOT INITIAL.
+      zcl_abapgit_factory=>get_longtexts( )->serialize(
+        iv_longtext_id = c_longtext_id_prog
+        iv_object_name = iv_prog_name
+        it_dokil       = lt_dokil
+        io_i18n_params = mo_i18n_params
+        ii_xml         = ii_xml ).
+    ENDIF.
+
+    IF it_functions IS INITIAL.
+      RETURN.
+    ENDIF.
+
+    ls_func_range-sign   = 'I'.
+    ls_func_range-option = 'CP'.
 
     LOOP AT it_functions ASSIGNING <ls_func>.
-      zcl_abapgit_factory=>get_longtexts( )->serialize(
-        iv_longtext_name = |LONGTEXTS_{ <ls_func>-funcname }|
-        iv_longtext_id   = c_longtext_id_func
-        iv_object_name   = <ls_func>-funcname
-        io_i18n_params   = mo_i18n_params
-        ii_xml           = ii_xml ).
-      zcl_abapgit_factory=>get_longtexts( )->serialize(
-        iv_longtext_name = |LONGTEXTS_{ <ls_func>-funcname }___EXC|
-        iv_longtext_id   = c_longtext_id_func_exc
-        iv_object_name   = <ls_func>-funcname
-        io_i18n_params   = mo_i18n_params
-        ii_xml           = ii_xml ).
+      ls_func_range-low    = <ls_func>-funcname.
+      ls_func_range-low+30 = '*'.
+      APPEND ls_func_range TO lt_func_range.
+    ENDLOOP.
+
+    SELECT * FROM dokil INTO TABLE lt_dokil
+      WHERE id IN (c_longtext_id_func, c_longtext_id_func_exc)
+        AND object IN lt_func_range
+      ORDER BY PRIMARY KEY.
+
+    IF lt_dokil IS INITIAL.
+      RETURN.
+    ENDIF.
+
+    LOOP AT it_functions ASSIGNING <ls_func>.
+      CLEAR lt_dokil_part.
+      LOOP AT lt_dokil ASSIGNING <ls_dokil>
+        WHERE id = c_longtext_id_func AND object(30) = <ls_func>-funcname.
+        INSERT <ls_dokil> INTO TABLE lt_dokil_part.
+      ENDLOOP.
+      IF lt_dokil_part IS NOT INITIAL.
+        zcl_abapgit_factory=>get_longtexts( )->serialize(
+          iv_longtext_name = |LONGTEXTS_{ <ls_func>-funcname }|
+          iv_longtext_id   = c_longtext_id_func
+          iv_object_name   = <ls_func>-funcname
+          it_dokil         = lt_dokil_part
+          io_i18n_params   = mo_i18n_params
+          ii_xml           = ii_xml ).
+      ENDIF.
+
+      CLEAR lt_dokil_part.
+      LOOP AT lt_dokil ASSIGNING <ls_dokil>
+        WHERE id = c_longtext_id_func_exc AND object(30) = <ls_func>-funcname.
+        INSERT <ls_dokil> INTO TABLE lt_dokil_part.
+      ENDLOOP.
+      IF lt_dokil_part IS NOT INITIAL.
+        zcl_abapgit_factory=>get_longtexts( )->serialize(
+          iv_longtext_name = |LONGTEXTS_{ <ls_func>-funcname }___EXC|
+          iv_longtext_id   = c_longtext_id_func_exc
+          iv_object_name   = <ls_func>-funcname
+          it_dokil         = lt_dokil_part
+          io_i18n_params   = mo_i18n_params
+          ii_xml           = ii_xml ).
+      ENDIF.
     ENDLOOP.
 
   ENDMETHOD.
@@ -1150,8 +1198,8 @@ DATA:
 
     LOOP AT it_includes INTO lv_include.
 
-      CREATE OBJECT lo_cross EXPORTING p_name = lv_include
-                                       p_include = lv_include.
+      lo_cross = NEW #( p_name = lv_include
+                        p_include = lv_include ).
 
       lo_cross->index_actualize( ).
 
@@ -1168,9 +1216,8 @@ DATA:
              time TYPE t,
            END OF ty_stamps.
 
-    TYPES temp7 TYPE STANDARD TABLE OF ty_stamps WITH DEFAULT KEY.
-DATA:
-      lt_stamps    TYPE temp7,
+    DATA:
+      lt_stamps    TYPE STANDARD TABLE OF ty_stamps WITH DEFAULT KEY,
       lv_program   TYPE program,
       lv_found     TYPE abap_bool,
       lt_functions TYPE ty_rs38l_incl_tt.
@@ -1371,9 +1418,7 @@ DATA:
       EXCEPTIONS
         pool_not_exists = 1
         OTHERS          = 2.
-    DATA temp1 TYPE xsdboolean.
-    temp1 = boolc( sy-subrc <> 1 ).
-    rv_bool = temp1.
+    rv_bool = xsdbool( sy-subrc <> 1 ).
 
     " Skip FUGR generated by CHDO
     IF rv_bool = abap_true.
