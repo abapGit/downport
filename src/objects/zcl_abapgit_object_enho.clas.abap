@@ -26,30 +26,30 @@ CLASS zcl_abapgit_object_enho IMPLEMENTATION.
 
     CASE iv_tool.
       WHEN cl_enh_tool_badi_impl=>tooltype.
-        CREATE OBJECT ri_enho TYPE zcl_abapgit_object_enho_badi EXPORTING is_item = ms_item
-                                                                          iv_abap_language_version = iv_abap_language_version.
+        ri_enho = NEW zcl_abapgit_object_enho_badi( is_item = ms_item
+                                                    iv_abap_language_version = iv_abap_language_version ).
       WHEN cl_enh_tool_hook_impl=>tooltype.
-        CREATE OBJECT ri_enho TYPE zcl_abapgit_object_enho_hook EXPORTING is_item = ms_item
-                                                                          io_files = mo_files
-                                                                          iv_abap_language_version = iv_abap_language_version.
+        ri_enho = NEW zcl_abapgit_object_enho_hook( is_item = ms_item
+                                                    io_files = mo_files
+                                                    iv_abap_language_version = iv_abap_language_version ).
       WHEN cl_enh_tool_class=>tooltype.
-        CREATE OBJECT ri_enho TYPE zcl_abapgit_object_enho_class EXPORTING is_item = ms_item
-                                                                           io_files = mo_files
-                                                                           iv_abap_language_version = iv_abap_language_version.
+        ri_enho = NEW zcl_abapgit_object_enho_class( is_item = ms_item
+                                                     io_files = mo_files
+                                                     iv_abap_language_version = iv_abap_language_version ).
       WHEN cl_enh_tool_intf=>tooltype.
-        CREATE OBJECT ri_enho TYPE zcl_abapgit_object_enho_intf EXPORTING is_item = ms_item
-                                                                          io_files = mo_files
-                                                                          iv_abap_language_version = iv_abap_language_version.
+        ri_enho = NEW zcl_abapgit_object_enho_intf( is_item = ms_item
+                                                    io_files = mo_files
+                                                    iv_abap_language_version = iv_abap_language_version ).
       WHEN cl_wdr_cfg_enhancement=>tooltype.
-        CREATE OBJECT ri_enho TYPE zcl_abapgit_object_enho_wdyc EXPORTING is_item = ms_item
-                                                                          iv_abap_language_version = iv_abap_language_version.
+        ri_enho = NEW zcl_abapgit_object_enho_wdyc( is_item = ms_item
+                                                    iv_abap_language_version = iv_abap_language_version ).
       WHEN 'FUGRENH'.
-        CREATE OBJECT ri_enho TYPE zcl_abapgit_object_enho_fugr EXPORTING is_item = ms_item
-                                                                          io_files = mo_files
-                                                                          iv_abap_language_version = iv_abap_language_version.
+        ri_enho = NEW zcl_abapgit_object_enho_fugr( is_item = ms_item
+                                                    io_files = mo_files
+                                                    iv_abap_language_version = iv_abap_language_version ).
       WHEN 'WDYENH'.
-        CREATE OBJECT ri_enho TYPE zcl_abapgit_object_enho_wdyn EXPORTING is_item = ms_item
-                                                                          iv_abap_language_version = iv_abap_language_version.
+        ri_enho = NEW zcl_abapgit_object_enho_wdyn( is_item = ms_item
+                                                    iv_abap_language_version = iv_abap_language_version ).
       WHEN OTHERS.
         zcx_abapgit_exception=>raise( |Unsupported ENHO type { iv_tool }| ).
     ENDCASE.
@@ -182,19 +182,13 @@ CLASS zcl_abapgit_object_enho IMPLEMENTATION.
 
   METHOD zif_abapgit_object~exists.
 
-    DATA: lv_enh_id TYPE enhname.
-
+    DATA lv_enh_id TYPE enhname.
 
     lv_enh_id = ms_item-obj_name.
-    TRY.
-        cl_enh_factory=>get_enhancement(
-          enhancement_id   = lv_enh_id
-          run_dark         = abap_true
-          bypassing_buffer = abap_true ).
-        rv_bool = abap_true.
-      CATCH cx_enh_root.
-        rv_bool = abap_false.
-    ENDTRY.
+    SELECT SINGLE enhname FROM enhheader INTO lv_enh_id
+      WHERE enhname = lv_enh_id
+        AND version IN ('A', 'I').
+    rv_bool = xsdbool( sy-subrc = 0 ).
 
   ENDMETHOD.
 

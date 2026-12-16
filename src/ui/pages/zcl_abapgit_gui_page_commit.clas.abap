@@ -90,16 +90,6 @@ CLASS zcl_abapgit_gui_page_commit DEFINITION
     METHODS get_defaults
       RAISING
         zcx_abapgit_exception.
-    METHODS get_committer_name
-      RETURNING
-        VALUE(rv_user) TYPE string
-      RAISING
-        zcx_abapgit_exception.
-    METHODS get_committer_email
-      RETURNING
-        VALUE(rv_email) TYPE string
-      RAISING
-        zcx_abapgit_exception.
     METHODS get_comment_default
       RETURNING
         VALUE(rv_text) TYPE string.
@@ -145,8 +135,8 @@ CLASS zcl_abapgit_gui_page_commit IMPLEMENTATION.
     " Get settings from DB
     mo_settings = zcl_abapgit_persist_factory=>get_settings( )->read( ).
 
-    CREATE OBJECT mo_validation_log.
-    CREATE OBJECT mo_form_data.
+    mo_validation_log = NEW #( ).
+    mo_form_data = NEW #( ).
     mo_form = get_form_schema( ).
     mo_form_util = zcl_abapgit_html_form_utils=>create( mo_form ).
 
@@ -157,11 +147,11 @@ CLASS zcl_abapgit_gui_page_commit IMPLEMENTATION.
 
     DATA lo_component TYPE REF TO zcl_abapgit_gui_page_commit.
 
-    CREATE OBJECT lo_component EXPORTING ii_repo_online = ii_repo_online
-                                         io_stage = io_stage
-                                         io_patch = io_patch
-                                         is_commit = is_commit
-                                         iv_sci_result = iv_sci_result.
+    lo_component = NEW #( ii_repo_online = ii_repo_online
+                          io_stage = io_stage
+                          io_patch = io_patch
+                          is_commit = is_commit
+                          iv_sci_result = iv_sci_result ).
 
     ri_page = zcl_abapgit_gui_page_hoc=>create(
       iv_page_title      = 'Commit'
@@ -239,61 +229,15 @@ CLASS zcl_abapgit_gui_page_commit IMPLEMENTATION.
   ENDMETHOD.
 
 
-  METHOD get_committer_email.
-
-    DATA li_user TYPE REF TO zif_abapgit_persist_user.
-
-    li_user = zcl_abapgit_persist_factory=>get_user( ).
-
-    rv_email = li_user->get_repo_git_user_email( mi_repo_online->get_url( ) ).
-    IF rv_email IS INITIAL.
-      rv_email = li_user->get_default_git_user_email( ).
-    ENDIF.
-    IF rv_email IS INITIAL.
-      " get default from user record
-      rv_email = zcl_abapgit_env_factory=>get_user_record( )->get_email( sy-uname ).
-    ENDIF.
-
-  ENDMETHOD.
-
-
-  METHOD get_committer_name.
-
-    DATA li_user TYPE REF TO zif_abapgit_persist_user.
-
-    li_user = zcl_abapgit_persist_factory=>get_user( ).
-
-    rv_user = li_user->get_repo_git_user_name( mi_repo_online->get_url( ) ).
-    IF rv_user IS INITIAL.
-      rv_user = li_user->get_default_git_user_name( ).
-    ENDIF.
-    IF rv_user IS INITIAL.
-      " get default from user record
-      rv_user = zcl_abapgit_env_factory=>get_user_record( )->get_name( sy-uname ).
-    ENDIF.
-
-  ENDMETHOD.
-
-
   METHOD get_defaults.
 
-    DATA li_exit TYPE REF TO zif_abapgit_exit.
-
-    IF ms_commit-committer_name IS INITIAL.
-      ms_commit-committer_name = get_committer_name( ).
-    ENDIF.
-    IF ms_commit-committer_email IS INITIAL.
-      ms_commit-committer_email = get_committer_email( ).
-    ENDIF.
-    ms_commit-comment = get_comment_default( ).
-
-    li_exit = zcl_abapgit_exit=>get_instance( ).
-    li_exit->change_committer_info(
+    zcl_abapgit_services_git=>get_commit_defaults(
       EXPORTING
-        iv_repo_url = mi_repo_online->get_url( )
+        iv_url    = mi_repo_online->get_url( )
       CHANGING
-        cv_name     = ms_commit-committer_name
-        cv_email    = ms_commit-committer_email ).
+        cs_commit = ms_commit ).
+
+    ms_commit-comment = get_comment_default( ).
 
     " Committer
     mo_form_data->set(
@@ -370,9 +314,9 @@ CLASS zcl_abapgit_gui_page_commit IMPLEMENTATION.
 
 
     ro_form->command(
-      iv_label       = 'Commit'
-      iv_cmd_type    = zif_abapgit_html_form=>c_cmd_type-input_main
-      iv_action      = c_event-commit ).
+      iv_label    = 'Commit'
+      iv_cmd_type = zif_abapgit_html_form=>c_cmd_type-input_main
+      iv_action   = c_event-commit ).
 
     IF mo_patch IS BOUND.
       ro_form->command(
@@ -388,8 +332,8 @@ CLASS zcl_abapgit_gui_page_commit IMPLEMENTATION.
     ENDIF.
 
     ro_form->command(
-      iv_label       = 'Back'
-      iv_action      = zif_abapgit_definitions=>c_action-go_back ).
+      iv_label  = 'Back'
+      iv_action = zif_abapgit_definitions=>c_action-go_back ).
 
   ENDMETHOD.
 
@@ -398,7 +342,7 @@ CLASS zcl_abapgit_gui_page_commit IMPLEMENTATION.
 
     FIELD-SYMBOLS <ls_stage> LIKE LINE OF mt_stage.
 
-    CREATE OBJECT ri_html TYPE zcl_abapgit_html.
+    ri_html = NEW zcl_abapgit_html( ).
 
     ri_html->add( '<table class="stage_tab">' ).
     ri_html->add( '<thead>' ).
@@ -441,7 +385,7 @@ CLASS zcl_abapgit_gui_page_commit IMPLEMENTATION.
 
     FIELD-SYMBOLS <ls_stage> LIKE LINE OF mt_stage.
 
-    CREATE OBJECT ri_html TYPE zcl_abapgit_html.
+    ri_html = NEW zcl_abapgit_html( ).
 
     LOOP AT mt_stage ASSIGNING <ls_stage>.
       ls_sum-method = <ls_stage>-method.
@@ -572,10 +516,10 @@ CLASS zcl_abapgit_gui_page_commit IMPLEMENTATION.
           ENDIF.
 
           zcl_abapgit_services_git=>commit(
-            is_commit      = ms_commit
-            ii_repo_online = mi_repo_online
-            io_stage       = mo_stage ).
-
+            is_commit         = ms_commit
+            iv_save_committer = abap_true
+            ii_repo_online    = mi_repo_online
+            io_stage          = mo_stage ).
 
           MESSAGE 'Commit was successful' TYPE 'S'.
 
@@ -624,7 +568,7 @@ CLASS zcl_abapgit_gui_page_commit IMPLEMENTATION.
       get_defaults( ).
     ENDIF.
 
-    CREATE OBJECT ri_html TYPE zcl_abapgit_html.
+    ri_html = NEW zcl_abapgit_html( ).
 
     ri_html->add( '<div class="repo">' ).
     ri_html->add( '<div id="top" class="paddings">' ).
