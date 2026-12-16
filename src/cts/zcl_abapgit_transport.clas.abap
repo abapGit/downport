@@ -25,7 +25,8 @@ CLASS zcl_abapgit_transport DEFINITION
 
     CLASS-METHODS add_all_objects_to_trans_req
       IMPORTING
-        iv_key TYPE zif_abapgit_persistence=>ty_value
+        iv_key          TYPE zif_abapgit_persistence=>ty_value
+        iv_lock_objects TYPE abap_bool
       RAISING
         zcx_abapgit_exception .
 
@@ -80,23 +81,10 @@ CLASS zcl_abapgit_transport IMPLEMENTATION.
       ls_request      TYPE trwbo_request_header,
       lt_e071         TYPE tr_objects,
       lv_text         TYPE string,
-      lv_answer       TYPE c LENGTH 1,
       lv_lock_objects TYPE trparflag,
       lt_log          TYPE sprot_u_tab.
 
-    lv_answer = zcl_abapgit_ui_factory=>get_popups( )->popup_to_confirm(
-                    iv_titlebar              = `Lock objects?`
-                    iv_text_question         = `Shall all objects be locked in the transport request?`
-                    iv_display_cancel_button = abap_true ).
-
-    CASE lv_answer.
-      WHEN '1'.
-        lv_lock_objects = abap_true.
-      WHEN '2'.
-        lv_lock_objects = abap_false.
-      WHEN OTHERS.
-        RETURN.
-    ENDCASE.
+    lv_lock_objects = iv_lock_objects.
 
     lt_e071 = collect_all_objects( iv_key ).
 
@@ -305,7 +293,7 @@ CLASS zcl_abapgit_transport IMPLEMENTATION.
           lv_message TYPE string.
     FIELD-SYMBOLS: <ls_log> TYPE sprot_u.
 
-    CREATE OBJECT li_log TYPE zcl_abapgit_log EXPORTING iv_title = iv_title.
+    li_log = NEW zcl_abapgit_log( iv_title = iv_title ).
 
     LOOP AT it_log ASSIGNING <ls_log>.
 
