@@ -149,7 +149,7 @@ CLASS zcl_abapgit_background_push_au IMPLEMENTATION.
       ls_commit-committer_name  = determine_user( lv_changed_by ).
       ls_commit-committer_email = determine_email( lv_changed_by ).
 
-      CREATE OBJECT lo_stage.
+      lo_stage = NEW #( ).
 
       CLEAR ls_user_files.
 
@@ -212,7 +212,7 @@ CLASS zcl_abapgit_background_push_au IMPLEMENTATION.
 
     ASSERT lines( is_files-remote ) > 0.
 
-    CREATE OBJECT lo_stage.
+    lo_stage = NEW #( ).
 
     ls_commit-comment = 'BG: Deletion'.
 
