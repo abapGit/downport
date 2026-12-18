@@ -84,7 +84,7 @@ CLASS zcl_abapgit_longtexts DEFINITION LOCAL FRIENDS ltcl_longtexts.
 CLASS ltcl_longtexts IMPLEMENTATION.
 
   METHOD setup.
-    CREATE OBJECT mo_cut.
+    mo_cut = NEW #( ).
   ENDMETHOD.
 
   METHOD teardown.
@@ -191,7 +191,7 @@ CLASS ltcl_longtexts IMPLEMENTATION.
     ls_filter-low    = '2'.
     APPEND ls_filter TO lt_filter.
 
-    CREATE OBJECT lo_env.
+    lo_env = NEW #( ).
     lo_env->set_system_language_filter( lt_filter ).
     zcl_abapgit_injector=>set_environment( lo_env ).
 
@@ -318,8 +318,8 @@ CLASS ltcl_longtexts IMPLEMENTATION.
     DATA lo_i18n_params  TYPE REF TO zcl_abapgit_i18n_params.
     DATA lt_longtext_ids TYPE zif_abapgit_longtexts=>ty_longtext_ids.
 
-    CREATE OBJECT li_xml TYPE zcl_abapgit_xml_output.
-    CREATE OBJECT li_xml_empty TYPE zcl_abapgit_xml_output.
+    li_xml = NEW zcl_abapgit_xml_output( ).
+    li_xml_empty = NEW zcl_abapgit_xml_output( ).
     lo_i18n_params = zcl_abapgit_i18n_params=>new( ).
 
     mo_cut->zif_abapgit_longtexts~serialize_multiple(
@@ -342,7 +342,7 @@ CLASS ltcl_longtexts IMPLEMENTATION.
     DATA ls_longtext_id  LIKE LINE OF lt_longtext_ids.
     DATA lx_error        TYPE REF TO zcx_abapgit_exception.
 
-    CREATE OBJECT li_xml TYPE zcl_abapgit_xml_output.
+    li_xml = NEW zcl_abapgit_xml_output( ).
     lo_i18n_params = zcl_abapgit_i18n_params=>new( ).
 
     ls_longtext_id-id   = 'CA'.
@@ -372,7 +372,7 @@ CLASS ltcl_longtexts IMPLEMENTATION.
     DATA ls_longtext_id  LIKE LINE OF lt_longtext_ids.
     DATA lx_error        TYPE REF TO zcx_abapgit_exception.
 
-    CREATE OBJECT li_xml TYPE zcl_abapgit_xml_output.
+    li_xml = NEW zcl_abapgit_xml_output( ).
     lo_i18n_params = zcl_abapgit_i18n_params=>new( ).
 
     ls_longtext_id-name = 'LONGTEXTS_CA'.

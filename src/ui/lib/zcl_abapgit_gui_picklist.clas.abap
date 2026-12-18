@@ -83,6 +83,11 @@ CLASS zcl_abapgit_gui_picklist DEFINITION
         VALUE(ro_form) TYPE REF TO zcl_abapgit_html_form
       RAISING
         zcx_abapgit_exception.
+    METHODS render_search
+      IMPORTING
+        !iv_title      TYPE string
+      RETURNING
+        VALUE(rv_html) TYPE string.
     METHODS return_state
       RETURNING
         VALUE(rv_state) TYPE zif_abapgit_gui_event_handler=>ty_handling_result-state.
@@ -120,8 +125,8 @@ CLASS zcl_abapgit_gui_picklist IMPLEMENTATION.
       zcx_abapgit_exception=>raise( 'Renderer or attr name required' ).
     ENDIF.
 
-    CREATE OBJECT mo_form_data.
-    CREATE OBJECT mo_validation_log.
+    mo_form_data = NEW #( ).
+    mo_validation_log = NEW #( ).
     mo_form = get_form_schema( ).
     mo_form_util = zcl_abapgit_html_form_utils=>create( mo_form ).
 
@@ -151,13 +156,18 @@ CLASS zcl_abapgit_gui_picklist IMPLEMENTATION.
       lv_title = mv_title.
     ENDIF.
 
-    DATA temp1 TYPE xsdboolean.
-    temp1 = boolc( lines( <lt_list> ) <= 15 ).
+    IF <lt_list> IS NOT INITIAL.
+      ro_form->freetext(
+        iv_name = 'search'
+        iv_text = render_search( lv_title ) ).
+      CLEAR lv_title.
+    ENDIF.
+
     ro_form->radio(
       iv_name          = c_radio_name
       iv_label         = lv_title
       iv_default_value = '1'
-      iv_condense      = temp1 ).
+      iv_condense      = xsdbool( lines( <lt_list> ) <= 15 ) ).
 
     LOOP AT <lt_list> ASSIGNING <ls_row>.
       lv_index = sy-tabix.
@@ -221,6 +231,23 @@ CLASS zcl_abapgit_gui_picklist IMPLEMENTATION.
 
   METHOD is_in_page.
     rv_yes = mv_in_page.
+  ENDMETHOD.
+
+
+  METHOD render_search.
+
+    IF iv_title IS NOT INITIAL.
+      rv_html = |<label for="picklist-search">|
+             && escape( val    = iv_title
+                        format = cl_abap_format=>e_html_text )
+             && |</label>|.
+    ENDIF.
+
+    " Without a name the field is not submitted. The filtering is done in JS, see enablePicklistNavigation
+    rv_html = rv_html
+           && |<input type="text" id="picklist-search" placeholder="Search (Ctrl+F)" autocomplete="off">|
+           && |<div id="picklist-no-match" style="display: none">No matches</div>|.
+
   ENDMETHOD.
 
 
