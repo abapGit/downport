@@ -343,9 +343,9 @@ CLASS zcl_abapgit_object_pdws IMPLEMENTATION.
 
   METHOD get_generic.
 
-    ro_generic = NEW lcl_generic_pdws( is_item = ms_item
-                                       iv_language = mv_language
-                                       io_field_rules = get_field_rules( ) ).
+    CREATE OBJECT ro_generic TYPE lcl_generic_pdws EXPORTING is_item = ms_item
+                                                             iv_language = mv_language
+                                                             io_field_rules = get_field_rules( ).
 
   ENDMETHOD.
 
@@ -398,9 +398,10 @@ CLASS zcl_abapgit_object_pdws IMPLEMENTATION.
 
   METHOD zif_abapgit_object~delete.
 
-    DATA: lv_wfd_id   TYPE swd_wfd_id,
+    TYPES temp1 TYPE STANDARD TABLE OF swd_versio WITH DEFAULT KEY.
+DATA: lv_wfd_id   TYPE swd_wfd_id,
           lv_task     TYPE swd_step_t,
-          lt_versions TYPE STANDARD TABLE OF swd_versio WITH DEFAULT KEY,
+          lt_versions TYPE temp1,
           lv_version  TYPE swd_versio,
           ls_wfdkey   TYPE swd_wfdkey,
           lo_generic  TYPE REF TO lcl_generic_pdws,
@@ -512,7 +513,9 @@ CLASS zcl_abapgit_object_pdws IMPLEMENTATION.
       WHERE wfd_id = lv_wfd_id
         AND version = c_transport_version
         AND exetyp = c_exetyp_definition.
-    rv_active = xsdbool( sy-subrc = 0 AND lv_activ = abap_true ).
+    DATA temp1 TYPE xsdboolean.
+    temp1 = boolc( sy-subrc = 0 AND lv_activ = abap_true ).
+    rv_active = temp1.
 
   ENDMETHOD.
 
