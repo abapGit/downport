@@ -16,15 +16,11 @@ CLASS ltd_settings DEFINITION FINAL FOR TESTING
     METHODS:
       set_parallel_proc_disabled
         IMPORTING
-          iv_parallel_proc_disabled TYPE abap_bool,
-      set_experimental_features
-        IMPORTING
-          iv_features TYPE string.
+          iv_parallel_proc_disabled TYPE abap_bool.
 
   PRIVATE SECTION.
     DATA:
-      mv_parallel_proc_disabled TYPE zif_abapgit_persist_user=>ty_s_user_settings-parallel_proc_disabled,
-      mv_experimental_features  TYPE string.
+      mv_parallel_proc_disabled TYPE zif_abapgit_persist_user=>ty_s_user_settings-parallel_proc_disabled.
 
 ENDCLASS.
 
@@ -35,17 +31,12 @@ CLASS ltd_settings IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD zif_abapgit_persist_settings~read.
-    CREATE OBJECT ro_settings.
+    ro_settings = NEW #( ).
     ro_settings->set_parallel_proc_disabled( mv_parallel_proc_disabled ).
-    ro_settings->set_experimental_features( mv_experimental_features ).
   ENDMETHOD.
 
   METHOD set_parallel_proc_disabled.
     mv_parallel_proc_disabled = iv_parallel_proc_disabled.
-  ENDMETHOD.
-
-  METHOD set_experimental_features.
-    mv_experimental_features = iv_features.
   ENDMETHOD.
 
 ENDCLASS.
@@ -141,9 +132,7 @@ CLASS ltd_environment IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD zif_abapgit_environment~check_parallel_processing.
-    DATA temp1 TYPE xsdboolean.
-    temp1 = boolc( iv_group = mv_group ).
-    rv_checked = temp1.
+    rv_checked = xsdbool( iv_group = mv_group ).
   ENDMETHOD.
 
   METHOD set_server_group.
@@ -354,14 +343,14 @@ CLASS ltcl_determine_server_group IMPLEMENTATION.
 
   METHOD setup.
 
-    CREATE OBJECT mo_environment_double.
+    mo_environment_double = NEW #( ).
     zcl_abapgit_injector=>set_environment( mo_environment_double ).
 
-    CREATE OBJECT mo_exit.
+    mo_exit = NEW #( ).
     zcl_abapgit_injector=>set_exit( mo_exit ).
 
     TRY.
-        CREATE OBJECT mo_cut.
+        mo_cut = NEW #( ).
       CATCH zcx_abapgit_exception.
         cl_abap_unit_assert=>fail( 'Error creating serializer' ).
     ENDTRY.
@@ -369,7 +358,12 @@ CLASS ltcl_determine_server_group IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD teardown.
+    DATA: li_environment TYPE REF TO zif_abapgit_environment,
+          li_exit        TYPE REF TO zif_abapgit_exit.
+
     CLEAR: mo_cut->mv_group.
+    zcl_abapgit_injector=>set_environment( li_environment ).
+    zcl_abapgit_injector=>set_exit( li_exit ).
   ENDMETHOD.
 
   METHOD default_server_group.
@@ -481,20 +475,20 @@ CLASS ltcl_determine_max_processes IMPLEMENTATION.
 
   METHOD setup.
 
-    CREATE OBJECT mo_settings_double.
+    mo_settings_double = NEW #( ).
     zcl_abapgit_persist_injector=>set_settings( mo_settings_double ).
 
-    CREATE OBJECT mo_environment_double.
+    mo_environment_double = NEW #( ).
     zcl_abapgit_injector=>set_environment( mo_environment_double ).
 
-    CREATE OBJECT mo_function_module_double.
+    mo_function_module_double = NEW #( ).
     zcl_abapgit_injector=>set_function_module( mo_function_module_double ).
 
-    CREATE OBJECT mo_exit.
+    mo_exit = NEW #( ).
     zcl_abapgit_injector=>set_exit( mo_exit ).
 
     TRY.
-        CREATE OBJECT mo_cut.
+        mo_cut = NEW #( ).
       CATCH zcx_abapgit_exception.
         cl_abap_unit_assert=>fail( 'Error creating serializer' ).
     ENDTRY.
@@ -502,9 +496,16 @@ CLASS ltcl_determine_max_processes IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD teardown.
+    DATA: li_settings        TYPE REF TO zif_abapgit_persist_settings,
+          li_environment     TYPE REF TO zif_abapgit_environment,
+          li_function_module TYPE REF TO zif_abapgit_function_module,
+          li_exit            TYPE REF TO zif_abapgit_exit.
 
     CLEAR: mo_cut->gv_max_processes.
-
+    zcl_abapgit_persist_injector=>set_settings( li_settings ).
+    zcl_abapgit_injector=>set_environment( li_environment ).
+    zcl_abapgit_injector=>set_function_module( li_function_module ).
+    zcl_abapgit_injector=>set_exit( li_exit ).
   ENDMETHOD.
 
   METHOD determine_max_processes_free.
@@ -700,7 +701,8 @@ CLASS ltcl_serialize DEFINITION FOR TESTING DURATION SHORT RISK LEVEL HARMLESS F
       teardown,
       test FOR TESTING RAISING zcx_abapgit_exception,
       unsupported FOR TESTING RAISING zcx_abapgit_exception,
-      ignored FOR TESTING RAISING zcx_abapgit_exception.
+      ignored FOR TESTING RAISING zcx_abapgit_exception,
+      not_existing FOR TESTING RAISING zcx_abapgit_exception.
 
 ENDCLASS.
 
@@ -709,15 +711,15 @@ CLASS ltcl_serialize IMPLEMENTATION.
 
   METHOD setup.
 
-    " Per-object mode, whatever the settings in the database say about SERIALIZE_BATCH
+    " Whatever the settings in the database say about parallel processing
     mi_previous_settings = zcl_abapgit_persist_factory=>get_settings( ).
-    CREATE OBJECT mo_settings_double.
+    mo_settings_double = NEW #( ).
     zcl_abapgit_persist_injector=>set_settings( mo_settings_double ).
 
     mo_dot = zcl_abapgit_dot_abapgit=>build_default( ).
 
     TRY.
-        CREATE OBJECT mo_cut EXPORTING io_dot_abapgit = mo_dot.
+        mo_cut = NEW #( io_dot_abapgit = mo_dot ).
       CATCH zcx_abapgit_exception.
         cl_abap_unit_assert=>fail( 'Error creating serializer' ).
     ENDTRY.
@@ -751,6 +753,7 @@ CLASS ltcl_serialize IMPLEMENTATION.
       it_tadir            = lt_tadir
       iv_force_sequential = abap_false ).
 
+    cl_abap_unit_assert=>assert_not_initial( lt_parallel ).
     cl_abap_unit_assert=>assert_equals(
       act = lt_sequential
       exp = lt_parallel ).
@@ -771,13 +774,13 @@ CLASS ltcl_serialize IMPLEMENTATION.
     <ls_tadir>-object   = 'ABCD'.
     <ls_tadir>-obj_name = 'OBJECT'.
 
-    CREATE OBJECT li_log1 TYPE zcl_abapgit_log.
+    li_log1 = NEW zcl_abapgit_log( ).
     mo_cut->serialize(
       it_tadir            = lt_tadir
       ii_log              = li_log1
       iv_force_sequential = abap_true ).
 
-    CREATE OBJECT li_log2 TYPE zcl_abapgit_log.
+    li_log2 = NEW zcl_abapgit_log( ).
     mo_cut->serialize(
       it_tadir            = lt_tadir
       ii_log              = li_log2
@@ -825,14 +828,14 @@ CLASS ltcl_serialize IMPLEMENTATION.
     <ls_tadir>-obj_name = 'ZCL_TEST_IGNORE'.
     <ls_tadir>-devclass = '$ZTEST'.
 
-    CREATE OBJECT li_log1 TYPE zcl_abapgit_log.
+    li_log1 = NEW zcl_abapgit_log( ).
     mo_cut->serialize(
       iv_package          = '$ZTEST'
       it_tadir            = lt_tadir
       ii_log              = li_log1
       iv_force_sequential = abap_true ).
 
-    CREATE OBJECT li_log2 TYPE zcl_abapgit_log.
+    li_log2 = NEW zcl_abapgit_log( ).
     mo_cut->serialize(
       iv_package          = '$ZTEST'
       it_tadir            = lt_tadir
@@ -854,6 +857,47 @@ CLASS ltcl_serialize IMPLEMENTATION.
     cl_abap_unit_assert=>assert_char_cp(
       act = ls_msg-text
       exp = '*Object CLAS ZCL_TEST_IGNORE ignored*' ).
+
+  ENDMETHOD.
+
+  METHOD not_existing.
+
+    DATA: lt_tadir TYPE zif_abapgit_definitions=>ty_tadir_tt,
+          lt_files TYPE zif_abapgit_definitions=>ty_files_item_tt,
+          li_log   TYPE REF TO zif_abapgit_log.
+
+    FIELD-SYMBOLS: <ls_tadir> LIKE LINE OF lt_tadir.
+
+    " serialize( ) checks existence itself, as TADIR is read without existence check.
+    " A TADIR row can outlive its object, e.g. until the transport is released
+    APPEND INITIAL LINE TO lt_tadir ASSIGNING <ls_tadir>.
+    <ls_tadir>-object     = 'PROG'.
+    <ls_tadir>-obj_name   = 'ZABAPGIT_NOT_EXISTING_OBJECT'.
+    <ls_tadir>-devclass   = 'PACKAGE'.
+    <ls_tadir>-path       = 'foobar'.
+    <ls_tadir>-masterlang = sy-langu.
+
+    li_log = NEW zcl_abapgit_log( ).
+    lt_files = mo_cut->serialize(
+      it_tadir            = lt_tadir
+      ii_log              = li_log
+      iv_force_sequential = abap_true ).
+
+    cl_abap_unit_assert=>assert_initial( lt_files ).
+    cl_abap_unit_assert=>assert_equals(
+      act = li_log->count( )
+      exp = 0 ).
+
+    li_log = NEW zcl_abapgit_log( ).
+    lt_files = mo_cut->serialize(
+      it_tadir            = lt_tadir
+      ii_log              = li_log
+      iv_force_sequential = abap_false ).
+
+    cl_abap_unit_assert=>assert_initial( lt_files ).
+    cl_abap_unit_assert=>assert_equals(
+      act = li_log->count( )
+      exp = 0 ).
 
   ENDMETHOD.
 
@@ -888,9 +932,9 @@ CLASS ltcl_i18n IMPLEMENTATION.
     " ls_data-i18n_languages needs to be initial to get classic I18N data
 
     TRY.
-        CREATE OBJECT mo_dot_abapgit EXPORTING is_data = ls_data.
+        mo_dot_abapgit = NEW #( is_data = ls_data ).
 
-        CREATE OBJECT mo_cut EXPORTING io_dot_abapgit = mo_dot_abapgit.
+        mo_cut = NEW #( io_dot_abapgit = mo_dot_abapgit ).
       CATCH zcx_abapgit_exception.
         cl_abap_unit_assert=>fail( 'Error creating serializer' ).
     ENDTRY.
@@ -898,13 +942,12 @@ CLASS ltcl_i18n IMPLEMENTATION.
 
   METHOD test.
 
-    TYPES temp1 TYPE TABLE OF langu.
-DATA: lt_tadir      TYPE zif_abapgit_definitions=>ty_tadir_tt,
+    DATA: lt_tadir      TYPE zif_abapgit_definitions=>ty_tadir_tt,
           lt_result     TYPE zif_abapgit_definitions=>ty_files_item_tt,
           lv_xml        TYPE string,
           lo_input      TYPE REF TO zcl_abapgit_xml_input,
           ls_dd02v      TYPE dd02v,
-          lt_i18n_langs TYPE temp1.
+          lt_i18n_langs TYPE TABLE OF langu.
 
     FIELD-SYMBOLS: <ls_tadir>      LIKE LINE OF lt_tadir,
                    <ls_result>     LIKE LINE OF lt_result,
@@ -928,7 +971,7 @@ DATA: lt_tadir      TYPE zif_abapgit_definitions=>ty_tadir_tt,
 
     lv_xml = zcl_abapgit_convert=>xstring_to_string_utf8( <ls_result>-file-data ).
 
-    CREATE OBJECT lo_input EXPORTING iv_xml = lv_xml.
+    lo_input = NEW #( iv_xml = lv_xml ).
 
     lo_input->zif_abapgit_xml_input~read( EXPORTING iv_name = 'DD02V'
                                           CHANGING  cg_data = ls_dd02v ).
@@ -953,10 +996,13 @@ ENDCLASS.
 CLASS ltcl_determine_batch_size DEFINITION FOR TESTING DURATION SHORT RISK LEVEL HARMLESS FINAL.
 
   PRIVATE SECTION.
-    DATA mo_cut TYPE REF TO zcl_abapgit_serialize.
+    DATA:
+      mo_environment_double TYPE REF TO ltd_environment,
+      mo_cut                TYPE REF TO zcl_abapgit_serialize.
 
     METHODS:
       setup,
+      teardown,
       small_repo FOR TESTING,
       several_tasks_per_process FOR TESTING,
       capped FOR TESTING,
@@ -973,11 +1019,18 @@ ENDCLASS.
 CLASS ltcl_determine_batch_size IMPLEMENTATION.
 
   METHOD setup.
+    mo_environment_double = NEW #( ).
+    zcl_abapgit_injector=>set_environment( mo_environment_double ).
     TRY.
-        CREATE OBJECT mo_cut.
+        mo_cut = NEW #( ).
       CATCH zcx_abapgit_exception.
         cl_abap_unit_assert=>fail( 'Error creating serializer' ).
     ENDTRY.
+  ENDMETHOD.
+
+  METHOD teardown.
+    DATA li_environment TYPE REF TO zif_abapgit_environment.
+    zcl_abapgit_injector=>set_environment( li_environment ).
   ENDMETHOD.
 
   METHOD small_repo.
@@ -1014,121 +1067,9 @@ CLASS ltcl_determine_batch_size IMPLEMENTATION.
 ENDCLASS.
 
 
-CLASS ltcl_serialize_batch DEFINITION FOR TESTING DURATION SHORT RISK LEVEL HARMLESS FINAL.
-
-  PRIVATE SECTION.
-    DATA:
-      mo_settings_double   TYPE REF TO ltd_settings,
-      mi_previous_settings TYPE REF TO zif_abapgit_persist_settings,
-      mo_cut               TYPE REF TO zcl_abapgit_serialize.
-
-    METHODS:
-      setup,
-      teardown,
-      test FOR TESTING RAISING zcx_abapgit_exception,
-      not_existing FOR TESTING RAISING zcx_abapgit_exception.
-
-ENDCLASS.
-
-
-CLASS ltcl_serialize_batch IMPLEMENTATION.
-
-  METHOD setup.
-
-    mi_previous_settings = zcl_abapgit_persist_factory=>get_settings( ).
-    CREATE OBJECT mo_settings_double.
-    mo_settings_double->set_experimental_features( zcl_abapgit_serialize=>c_feature_batch ).
-    zcl_abapgit_persist_injector=>set_settings( mo_settings_double ).
-
-    TRY.
-        CREATE OBJECT mo_cut EXPORTING io_dot_abapgit = zcl_abapgit_dot_abapgit=>build_default( ).
-      CATCH zcx_abapgit_exception.
-        cl_abap_unit_assert=>fail( 'Error creating serializer' ).
-    ENDTRY.
-
-  ENDMETHOD.
-
-  METHOD teardown.
-    zcl_abapgit_persist_injector=>set_settings( mi_previous_settings ).
-  ENDMETHOD.
-
-  METHOD test.
-
-    DATA: lt_tadir      TYPE zif_abapgit_definitions=>ty_tadir_tt,
-          lt_sequential TYPE zif_abapgit_definitions=>ty_files_item_tt,
-          lt_parallel   TYPE zif_abapgit_definitions=>ty_files_item_tt.
-
-    FIELD-SYMBOLS: <ls_tadir> LIKE LINE OF lt_tadir.
-
-
-    APPEND INITIAL LINE TO lt_tadir ASSIGNING <ls_tadir>.
-    <ls_tadir>-object     = 'PROG'.
-    <ls_tadir>-obj_name   = 'RSABAPPROGRAM'.
-    <ls_tadir>-devclass   = 'PACKAGE'.
-    <ls_tadir>-path       = 'foobar'.
-    <ls_tadir>-masterlang = sy-langu.
-
-    lt_sequential = mo_cut->serialize(
-      it_tadir            = lt_tadir
-      iv_force_sequential = abap_true ).
-
-    lt_parallel = mo_cut->serialize(
-      it_tadir            = lt_tadir
-      iv_force_sequential = abap_false ).
-
-    cl_abap_unit_assert=>assert_not_initial( lt_parallel ).
-    cl_abap_unit_assert=>assert_equals(
-      act = lt_sequential
-      exp = lt_parallel ).
-
-  ENDMETHOD.
-
-  METHOD not_existing.
-
-    DATA: lt_tadir TYPE zif_abapgit_definitions=>ty_tadir_tt,
-          lt_files TYPE zif_abapgit_definitions=>ty_files_item_tt,
-          li_log   TYPE REF TO zif_abapgit_log.
-
-    FIELD-SYMBOLS: <ls_tadir> LIKE LINE OF lt_tadir.
-
-    " In batch mode, serialize( ) checks existence itself.
-    " A TADIR row can outlive its object, e.g. until the transport is released
-    APPEND INITIAL LINE TO lt_tadir ASSIGNING <ls_tadir>.
-    <ls_tadir>-object     = 'PROG'.
-    <ls_tadir>-obj_name   = 'ZABAPGIT_NOT_EXISTING_OBJECT'.
-    <ls_tadir>-devclass   = 'PACKAGE'.
-    <ls_tadir>-path       = 'foobar'.
-    <ls_tadir>-masterlang = sy-langu.
-
-    CREATE OBJECT li_log TYPE zcl_abapgit_log.
-    lt_files = mo_cut->serialize(
-      it_tadir            = lt_tadir
-      ii_log              = li_log
-      iv_force_sequential = abap_true ).
-
-    cl_abap_unit_assert=>assert_initial( lt_files ).
-    cl_abap_unit_assert=>assert_equals(
-      act = li_log->count( )
-      exp = 0 ).
-
-    CREATE OBJECT li_log TYPE zcl_abapgit_log.
-    lt_files = mo_cut->serialize(
-      it_tadir            = lt_tadir
-      ii_log              = li_log
-      iv_force_sequential = abap_false ).
-
-    cl_abap_unit_assert=>assert_initial( lt_files ).
-    cl_abap_unit_assert=>assert_equals(
-      act = li_log->count( )
-      exp = 0 ).
-
-  ENDMETHOD.
-
-ENDCLASS.
-
 CLASS ltd_batch_serializer DEFINITION INHERITING FROM zcl_abapgit_serialize FINAL FOR TESTING.
 
-* Batch mode without RFC: run_batch only queues a task, and each wait delivers the oldest
+* Parallel batches without RFC: run_batch only queues a task, and each wait delivers the oldest
 * queued task's callback. Files are faked, one per object
 
   PUBLIC SECTION.
@@ -1154,8 +1095,7 @@ CLASS ltd_batch_serializer DEFINITION INHERITING FROM zcl_abapgit_serialize FINA
     METHODS wait_for_callback REDEFINITION.
 
   PRIVATE SECTION.
-    TYPES temp2_5ddde8978f TYPE STANDARD TABLE OF ty_char32 WITH DEFAULT KEY.
-DATA mt_pending TYPE temp2_5ddde8978f.
+    DATA mt_pending TYPE STANDARD TABLE OF ty_char32 WITH DEFAULT KEY.
 
 ENDCLASS.
 
@@ -1258,10 +1198,9 @@ CLASS ltcl_serialize_batch_tasks DEFINITION FOR TESTING DURATION SHORT RISK LEVE
 
   PRIVATE SECTION.
     DATA:
-      mo_settings_double   TYPE REF TO ltd_settings,
-      mi_previous_settings TYPE REF TO zif_abapgit_persist_settings,
-      mo_cut               TYPE REF TO ltd_batch_serializer,
-      mi_log               TYPE REF TO zif_abapgit_log.
+      mo_environment_double TYPE REF TO ltd_environment,
+      mo_cut                TYPE REF TO ltd_batch_serializer,
+      mi_log                TYPE REF TO zif_abapgit_log.
 
     METHODS:
       setup,
@@ -1286,23 +1225,22 @@ CLASS ltcl_serialize_batch_tasks IMPLEMENTATION.
 
   METHOD setup.
 
-    mi_previous_settings = zcl_abapgit_persist_factory=>get_settings( ).
-    CREATE OBJECT mo_settings_double.
-    mo_settings_double->set_experimental_features( zcl_abapgit_serialize=>c_feature_batch ).
-    zcl_abapgit_persist_injector=>set_settings( mo_settings_double ).
+    mo_environment_double = NEW #( ).
+    zcl_abapgit_injector=>set_environment( mo_environment_double ).
 
     TRY.
-        CREATE OBJECT mo_cut.
+        mo_cut = NEW #( ).
       CATCH zcx_abapgit_exception.
         cl_abap_unit_assert=>fail( 'Error creating serializer' ).
     ENDTRY.
 
-    CREATE OBJECT mi_log TYPE zcl_abapgit_log.
+    mi_log = NEW zcl_abapgit_log( ).
 
   ENDMETHOD.
 
   METHOD teardown.
-    zcl_abapgit_persist_injector=>set_settings( mi_previous_settings ).
+    DATA li_environment TYPE REF TO zif_abapgit_environment.
+    zcl_abapgit_injector=>set_environment( li_environment ).
   ENDMETHOD.
 
   METHOD given_programs.
@@ -1366,9 +1304,7 @@ CLASS ltcl_serialize_batch_tasks IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals(
       act = lines( lt_first )
       exp = 15 ).
-    DATA temp2 TYPE xsdboolean.
-    temp2 = boolc( lines( lt_last ) <= 4 ).
-    lv_act = temp2.
+    lv_act = xsdbool( lines( lt_last ) <= 4 ).
     cl_abap_unit_assert=>assert_equals(
       act = lv_act
       exp = abap_true ).
@@ -1438,9 +1374,7 @@ CLASS ltcl_serialize_batch_tasks IMPLEMENTATION.
           ii_log   = mi_log ).
         cl_abap_unit_assert=>fail( 'Incomplete serialization must raise' ).
       CATCH zcx_abapgit_exception INTO lx_error.
-        DATA temp3 TYPE xsdboolean.
-        temp3 = boolc( lx_error->get_text( ) CS '4 objects outstanding' ).
-        lv_found = temp3.
+        lv_found = xsdbool( lx_error->get_text( ) CS '4 objects outstanding' ).
         cl_abap_unit_assert=>assert_equals(
           act = lv_found
           exp = abap_true ).
@@ -1452,7 +1386,7 @@ CLASS ltcl_serialize_batch_tasks IMPLEMENTATION.
 
     DATA lt_files TYPE zif_abapgit_definitions=>ty_files_item_tt.
 
-    " Tasks of two objects get two waits; per-object mode would wait as long
+    " Tasks of two objects get two waits
     mo_cut->mv_stalled_waits = 1.
 
     lt_files = mo_cut->serialize(
@@ -1470,7 +1404,7 @@ CLASS ltcl_serialize_batch_tasks IMPLEMENTATION.
     DATA: lx_error TYPE REF TO zcx_abapgit_exception,
           lv_found TYPE abap_bool.
 
-    " Tasks of one object get one wait, as in per-object mode
+    " Tasks of one object get one wait
     mo_cut->mv_batch_size    = 1.
     mo_cut->mv_stalled_waits = 1.
 
@@ -1480,9 +1414,7 @@ CLASS ltcl_serialize_batch_tasks IMPLEMENTATION.
           ii_log   = mi_log ).
         cl_abap_unit_assert=>fail( 'Incomplete serialization must raise' ).
       CATCH zcx_abapgit_exception INTO lx_error.
-        DATA temp4 TYPE xsdboolean.
-        temp4 = boolc( lx_error->get_text( ) CS '2 objects outstanding' ).
-        lv_found = temp4.
+        lv_found = xsdbool( lx_error->get_text( ) CS '2 objects outstanding' ).
         cl_abap_unit_assert=>assert_equals(
           act = lv_found
           exp = abap_true ).
@@ -1500,9 +1432,11 @@ CLASS ltcl_filter_unsupported DEFINITION FINAL FOR TESTING
   PRIVATE SECTION.
     DATA mo_cut TYPE REF TO zcl_abapgit_serialize.
     DATA mi_log TYPE REF TO zif_abapgit_log.
+    DATA mo_environment_double TYPE REF TO ltd_environment.
 
     METHODS:
       setup RAISING zcx_abapgit_exception,
+      teardown,
       supported_kept FOR TESTING,
       single_unsupported_logged FOR TESTING,
       multiple_unsupported_grouped FOR TESTING,
@@ -1515,10 +1449,19 @@ CLASS ltcl_filter_unsupported IMPLEMENTATION.
 
   METHOD setup.
 
-    CREATE OBJECT mo_cut.
-    CREATE OBJECT mi_log TYPE zcl_abapgit_log.
+    " The constructor checks the RFC server group via the environment
+    mo_environment_double = NEW #( ).
+    zcl_abapgit_injector=>set_environment( mo_environment_double ).
+
+    mo_cut = NEW #( ).
+    mi_log = NEW zcl_abapgit_log( ).
     mo_cut->mi_log = mi_log.
 
+  ENDMETHOD.
+
+  METHOD teardown.
+    DATA li_environment TYPE REF TO zif_abapgit_environment.
+    zcl_abapgit_injector=>set_environment( li_environment ).
   ENDMETHOD.
 
   METHOD supported_kept.
