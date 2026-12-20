@@ -216,9 +216,8 @@ CLASS zcl_abapgit_convert IMPLEMENTATION.
     ENDIF.
 
     APPEND INITIAL LINE TO et_bintab ASSIGNING <lg_line>.
-    DATA temp2 TYPE xsdboolean.
-    temp2 = boolc( cl_abap_typedescr=>describe_by_data( <lg_line> )->type_kind = cl_abap_typedescr=>typekind_struct1 ).
-    lv_struct = temp2.
+    lv_struct = xsdbool(
+      cl_abap_typedescr=>describe_by_data( <lg_line> )->type_kind = cl_abap_typedescr=>typekind_struct1 ).
     IF lv_struct = abap_true.
       ASSIGN COMPONENT 1 OF STRUCTURE <lg_line> TO <lg_line>.
     ENDIF.
