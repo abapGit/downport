@@ -220,13 +220,13 @@ ENDCLASS.
 CLASS ltcl_services_git IMPLEMENTATION.
 
   METHOD setup.
-    mo_user = NEW #( ).
+    CREATE OBJECT mo_user.
     zcl_abapgit_persist_injector=>set_current_user( mo_user ).
-    mo_record = NEW #( ).
+    CREATE OBJECT mo_record.
     zcl_abapgit_env_injector=>set_user_record( mo_record ).
-    mo_exit = NEW #( ).
+    CREATE OBJECT mo_exit.
     zcl_abapgit_injector=>set_exit( mo_exit ).
-    mo_cut = NEW #( ).
+    CREATE OBJECT mo_cut.
   ENDMETHOD.
 
   METHOD uses_repo_git_user.
