@@ -82,6 +82,7 @@ CLASS zcl_abapgit_services_repo DEFINITION
     CLASS-METHODS init_empty_remote
       IMPORTING
         !iv_url         TYPE string
+        !iv_package     TYPE devclass
       CHANGING
         !cv_branch_name TYPE string
       RAISING
@@ -165,7 +166,7 @@ CLASS zcl_abapgit_services_repo IMPLEMENTATION.
 
     li_repo = zcl_abapgit_repo_srv=>get_instance( )->get( iv_key ).
 
-    CREATE OBJECT lo_browser EXPORTING ii_repo = li_repo.
+    lo_browser = NEW #( ii_repo = li_repo ).
 
     lt_repo_items = lo_browser->list( '/' ).
 
@@ -270,10 +271,10 @@ CLASS zcl_abapgit_services_repo IMPLEMENTATION.
         WITH KEY file
         COMPONENTS filename = zcl_abapgit_filename_logic=>c_package_file.
       IF sy-subrc <> 0.
-        " If not, give error
-        zcx_abapgit_exception=>raise(
-          iv_text     = |Package { iv_package } does not exist and there's no package included in the repository|
-          iv_longtext = 'Either select an existing package, create a new one, or add a package to the repository' ).
+        " If not, give error (caller can offer to create the package)
+        RAISE EXCEPTION TYPE zcx_abapgit_package_missing
+          EXPORTING
+            iv_package = iv_package.
       ENDIF.
     ENDIF.
 
@@ -419,6 +420,7 @@ CLASS zcl_abapgit_services_repo IMPLEMENTATION.
     init_empty_remote(
       EXPORTING
         iv_url         = is_repo_params-url
+        iv_package     = is_repo_params-package
       CHANGING
         cv_branch_name = lv_branch_name ).
 
@@ -536,6 +538,11 @@ CLASS zcl_abapgit_services_repo IMPLEMENTATION.
       RETURN.
     ENDIF.
 
+    " An empty remote cannot contain a package, fail before pushing an initial commit
+    check_package_exists(
+      iv_package = iv_package
+      it_remote  = lt_files ).
+
     IF cv_branch_name IS INITIAL.
       cv_branch_name = zif_abapgit_git_definitions=>c_git_branch-main.
     ELSE.
@@ -575,9 +582,7 @@ CLASS zcl_abapgit_services_repo IMPLEMENTATION.
     DATA li_branch_list TYPE REF TO zif_abapgit_git_branch_list.
 
     li_branch_list = zcl_abapgit_git_factory=>get_git_transport( )->branches( iv_url ).
-    DATA temp1 TYPE xsdboolean.
-    temp1 = boolc( li_branch_list->get_branches_only( ) IS INITIAL ).
-    rv_empty = temp1.
+    rv_empty = xsdbool( li_branch_list->get_branches_only( ) IS INITIAL ).
 
   ENDMETHOD.
 
@@ -1104,7 +1109,7 @@ CLASS zcl_abapgit_services_repo IMPLEMENTATION.
 
     ls_transport_to_branch = zcl_abapgit_ui_factory=>get_popups( )->popup_to_create_transp_branch( lv_trkorr ).
 
-    CREATE OBJECT lo_transport_to_branch.
+    lo_transport_to_branch = NEW #( ).
     lo_transport_to_branch->create(
       ii_repo_online         = li_repo_online
       is_transport_to_branch = ls_transport_to_branch

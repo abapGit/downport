@@ -248,8 +248,9 @@ CLASS ZCL_ABAPGIT_OO_BASE IMPLEMENTATION.
 
 
   METHOD zif_abapgit_oo_object_fnc~read_superclass.
-    SELECT SINGLE refclsname FROM vseoextend INTO rv_superclass
-      WHERE clsname = iv_classname.
+    SELECT SINGLE refclsname FROM seometarel INTO rv_superclass
+      WHERE clsname = iv_classname
+        AND reltype = '2'.
   ENDMETHOD.
 
 
@@ -260,7 +261,7 @@ CLASS ZCL_ABAPGIT_OO_BASE IMPLEMENTATION.
 
   METHOD zif_abapgit_oo_object_fnc~serialize_abap.
     DATA lo_oo_serializer TYPE REF TO zcl_abapgit_oo_serializer.
-    CREATE OBJECT lo_oo_serializer.
+    lo_oo_serializer = NEW #( ).
     CASE iv_type.
       WHEN seop_ext_class_locals_def.
         rt_source = lo_oo_serializer->serialize_locals_def( is_class_key ).
