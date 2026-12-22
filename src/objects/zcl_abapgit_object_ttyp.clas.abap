@@ -38,29 +38,21 @@ CLASS zcl_abapgit_object_ttyp IMPLEMENTATION.
 
     CASE is_dd40v-rowkind.
       WHEN 'S'.
-        DATA temp1 TYPE xsdboolean.
-        temp1 = boolc( is_dd40v-datatype <> 'STRU'
-OR is_dd40v-leng IS NOT INITIAL
-OR is_dd40v-decimals IS NOT INITIAL ).
-        rv_needs = temp1.
+        rv_needs = xsdbool( is_dd40v-datatype <> 'STRU'
+          OR is_dd40v-leng IS NOT INITIAL
+          OR is_dd40v-decimals IS NOT INITIAL ).
       WHEN 'L'.
-        DATA temp2 TYPE xsdboolean.
-        temp2 = boolc( is_dd40v-datatype <> 'TTYP'
-OR is_dd40v-leng IS NOT INITIAL
-OR is_dd40v-decimals IS NOT INITIAL ).
-        rv_needs = temp2.
+        rv_needs = xsdbool( is_dd40v-datatype <> 'TTYP'
+          OR is_dd40v-leng IS NOT INITIAL
+          OR is_dd40v-decimals IS NOT INITIAL ).
       WHEN 'R'.
         " Some active entries have an initial reftype, which only the accumulate fills
-        DATA temp3 TYPE xsdboolean.
-        temp3 = boolc( is_dd40v-datatype <> 'REF'
-OR is_dd40v-reftype IS INITIAL
-OR ( is_dd40v-reftype <> 'B'
-AND ( is_dd40v-leng IS NOT INITIAL OR is_dd40v-decimals IS NOT INITIAL ) ) ).
-        rv_needs = temp3.
+        rv_needs = xsdbool( is_dd40v-datatype <> 'REF'
+          OR is_dd40v-reftype IS INITIAL
+          OR ( is_dd40v-reftype <> 'B'
+            AND ( is_dd40v-leng IS NOT INITIAL OR is_dd40v-decimals IS NOT INITIAL ) ) ).
       WHEN space.
-        DATA temp4 TYPE xsdboolean.
-        temp4 = boolc( is_dd40v-rowtype IS NOT INITIAL ).
-        rv_needs = temp4.
+        rv_needs = xsdbool( is_dd40v-rowtype IS NOT INITIAL ).
       WHEN OTHERS.
         rv_needs = abap_true.
     ENDCASE.
@@ -173,9 +165,7 @@ AND ( is_dd40v-leng IS NOT INITIAL OR is_dd40v-decimals IS NOT INITIAL ) ) ).
 
     SELECT SINGLE typename FROM dd40l INTO lv_typename
       WHERE typename = ms_item-obj_name.
-    DATA temp5 TYPE xsdboolean.
-    temp5 = boolc( sy-subrc = 0 ).
-    rv_bool = temp5.
+    rv_bool = xsdbool( sy-subrc = 0 ).
 
   ENDMETHOD.
 
