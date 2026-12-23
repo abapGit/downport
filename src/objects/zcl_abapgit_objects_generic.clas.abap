@@ -37,16 +37,25 @@ CLASS zcl_abapgit_objects_generic DEFINITION
   PROTECTED SECTION.
 
     DATA ms_object_header TYPE objh .
-    TYPES temp1_c6f892cf3d TYPE STANDARD TABLE OF objsl WITH DEFAULT KEY.
-DATA:
-      mt_object_table TYPE temp1_c6f892cf3d .
-    TYPES temp2_c6f892cf3d TYPE STANDARD TABLE OF objm WITH DEFAULT KEY.
-DATA:
-      mt_object_method TYPE temp2_c6f892cf3d .
+    DATA:
+      mt_object_table TYPE STANDARD TABLE OF objsl WITH DEFAULT KEY .
+    DATA:
+      mt_object_method TYPE STANDARD TABLE OF objm WITH DEFAULT KEY .
     DATA ms_item TYPE zif_abapgit_definitions=>ty_item .
     DATA mv_language TYPE spras .
 
     METHODS after_import .
+    METHODS apply_clear_logic
+      IMPORTING
+        !iv_table TYPE objsl-tobj_name
+      CHANGING
+        !ct_data  TYPE STANDARD TABLE .
+    METHODS apply_fill_logic
+      IMPORTING
+        !iv_table   TYPE objsl-tobj_name
+        !iv_package TYPE devclass
+      CHANGING
+        !ct_data    TYPE STANDARD TABLE .
     METHODS before_export .
     METHODS corr_insert
       IMPORTING
@@ -92,18 +101,6 @@ DATA:
   PRIVATE SECTION.
 
     DATA mo_field_rules TYPE REF TO zif_abapgit_field_rules .
-
-    METHODS apply_clear_logic
-      IMPORTING
-        !iv_table TYPE objsl-tobj_name
-      CHANGING
-        !ct_data  TYPE STANDARD TABLE .
-    METHODS apply_fill_logic
-      IMPORTING
-        !iv_table   TYPE objsl-tobj_name
-        !iv_package TYPE devclass
-      CHANGING
-        !ct_data    TYPE STANDARD TABLE .
 ENDCLASS.
 
 
@@ -113,11 +110,9 @@ CLASS zcl_abapgit_objects_generic IMPLEMENTATION.
 
   METHOD after_import.
 
-    TYPES temp3 TYPE STANDARD TABLE OF e071 WITH DEFAULT KEY.
-TYPES temp1 TYPE STANDARD TABLE OF e071k WITH DEFAULT KEY.
-DATA: lt_cts_object_entry TYPE temp3,
+    DATA: lt_cts_object_entry TYPE STANDARD TABLE OF e071 WITH DEFAULT KEY,
           ls_cts_object_entry LIKE LINE OF lt_cts_object_entry,
-          lt_cts_key          TYPE temp1.
+          lt_cts_key          TYPE STANDARD TABLE OF e071k WITH DEFAULT KEY.
 
     FIELD-SYMBOLS <ls_object_method> LIKE LINE OF mt_object_method.
 
@@ -169,11 +164,9 @@ DATA: lt_cts_object_entry TYPE temp3,
 
   METHOD before_export.
 
-    TYPES temp5 TYPE STANDARD TABLE OF e071 WITH DEFAULT KEY.
-TYPES temp2 TYPE STANDARD TABLE OF e071k WITH DEFAULT KEY.
-DATA: lt_cts_object_entry TYPE temp5,
+    DATA: lt_cts_object_entry TYPE STANDARD TABLE OF e071 WITH DEFAULT KEY,
           ls_cts_object_entry LIKE LINE OF lt_cts_object_entry,
-          lt_cts_key          TYPE temp2,
+          lt_cts_key          TYPE STANDARD TABLE OF e071k WITH DEFAULT KEY,
           lv_client           TYPE trclient.
 
     FIELD-SYMBOLS <ls_object_method> LIKE LINE OF mt_object_method.
@@ -381,9 +374,7 @@ DATA: lt_cts_object_entry TYPE temp5,
     ASSIGN lr_table_line->* TO <lg_table_line>.
 
     SELECT SINGLE * FROM (lv_table) INTO <lg_table_line> WHERE (lv_where_clause).
-    DATA temp1 TYPE xsdboolean.
-    temp1 = boolc( sy-dbcnt > 0 ).
-    rv_bool = temp1.
+    rv_bool = xsdbool( sy-dbcnt > 0 ).
 
   ENDMETHOD.
 
