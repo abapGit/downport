@@ -175,7 +175,7 @@ CLASS zcl_abapgit_file_deserialize IMPLEMENTATION.
 
     lt_items = map_results_to_items( it_results ).
 
-    CREATE OBJECT lo_graph EXPORTING it_items = lt_items.
+    lo_graph = NEW #( it_items = lt_items ).
 
     LOOP AT lt_items INTO ls_item.
       CLEAR lt_requires.
@@ -268,9 +268,13 @@ CLASS zcl_abapgit_file_deserialize IMPLEMENTATION.
         WHEN 'SRVB'.
           lt_requires = lt_items.
           DELETE lt_requires WHERE obj_type <> 'SRVD'.
+        WHEN 'PDTS'.
+          lt_requires = lt_items.
+          DELETE lt_requires WHERE obj_type <> 'PDAC'.
         WHEN 'PDWS'.
           lt_requires = lt_items.
-          DELETE lt_requires WHERE obj_type <> 'PDTS'
+          DELETE lt_requires WHERE obj_type <> 'PDAC'
+            AND obj_type <> 'PDTS'
             AND obj_type <> 'CLAS'
             AND obj_type <> 'INTF'
             AND obj_type <> 'SOBJ'.

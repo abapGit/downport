@@ -1,3 +1,34 @@
+CLASS ltd_corr_insert_fails DEFINITION
+  INHERITING FROM zcl_abapgit_objects_generic
+  FOR TESTING FINAL.
+
+* Recording in the transport fails. The WHERE clause is needed for every deletion, it fails too:
+* the test never deletes anything, even if the order is wrong
+
+  PUBLIC SECTION.
+    DATA mv_delete_started TYPE abap_bool READ-ONLY.
+
+  PROTECTED SECTION.
+    METHODS corr_insert REDEFINITION.
+    METHODS get_where_clause REDEFINITION.
+
+ENDCLASS.
+
+
+CLASS ltd_corr_insert_fails IMPLEMENTATION.
+
+  METHOD corr_insert.
+    zcx_abapgit_exception=>raise( 'Locked in another request' ).
+  ENDMETHOD.
+
+  METHOD get_where_clause.
+    mv_delete_started = abap_true.
+    zcx_abapgit_exception=>raise( 'Deletion started' ).
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 CLASS ltcl_test DEFINITION DEFERRED.
 CLASS zcl_abapgit_objects_generic DEFINITION LOCAL FRIENDS ltcl_test.
 CLASS ltcl_test DEFINITION FOR TESTING
@@ -7,6 +38,7 @@ CLASS ltcl_test DEFINITION FOR TESTING
   PRIVATE SECTION.
     METHODS:
       serialize FOR TESTING RAISING zcx_abapgit_exception,
+      delete_records_first FOR TESTING RAISING zcx_abapgit_exception,
       get_primary_table FOR TESTING RAISING zcx_abapgit_exception,
       get_key_fields FOR TESTING RAISING zcx_abapgit_exception,
       get_where_clause FOR TESTING RAISING zcx_abapgit_exception,
@@ -46,12 +78,40 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_item-obj_type = 'ASFC'.
     ls_item-obj_name = 'SAP_AS_TEST_001'.
 
-    CREATE OBJECT lo_cut EXPORTING is_item = ls_item.
+    lo_cut = NEW #( is_item = ls_item ).
 
-    CREATE OBJECT li_xml TYPE zcl_abapgit_xml_output.
+    li_xml = NEW zcl_abapgit_xml_output( ).
 
     lo_cut->serialize( li_xml ).
 * checks that it does not dump
+
+  ENDMETHOD.
+
+  METHOD delete_records_first.
+
+    DATA: lo_cut   TYPE REF TO ltd_corr_insert_fails,
+          lx_error TYPE REF TO zcx_abapgit_exception,
+          ls_item  TYPE zif_abapgit_definitions=>ty_item.
+
+    ls_item-obj_type = 'NSPC'.
+    ls_item-obj_name = '/BIC/'.
+
+    lo_cut = NEW #( is_item = ls_item
+                    iv_language = zif_abapgit_definitions=>c_english ).
+
+    TRY.
+        lo_cut->delete( iv_package   = 'ZTEST'
+                        iv_transport = '' ).
+        cl_abap_unit_assert=>fail( ).
+      CATCH zcx_abapgit_exception INTO lx_error.
+        cl_abap_unit_assert=>assert_equals(
+          exp = 'Locked in another request'
+          act = lx_error->get_text( ) ).
+    ENDTRY.
+
+    cl_abap_unit_assert=>assert_equals(
+      exp = abap_false
+      act = lo_cut->mv_delete_started ).
 
   ENDMETHOD.
 
@@ -64,8 +124,8 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_item-obj_type = 'ACGR'.
     ls_item-obj_name = 'SAP_BC_BASIS_ADMIN'.
 
-    CREATE OBJECT lo_cut EXPORTING is_item = ls_item
-                                   iv_language = zif_abapgit_definitions=>c_english.
+    lo_cut = NEW #( is_item = ls_item
+                    iv_language = zif_abapgit_definitions=>c_english ).
 
     cl_abap_unit_assert=>assert_equals(
       exp = 'AGR_DEFINE'
@@ -84,8 +144,8 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_item-obj_type = 'ACGR'.
     ls_item-obj_name = 'SAP_BC_BASIS_ADMIN'.
 
-    CREATE OBJECT lo_cut EXPORTING is_item = ls_item
-                                   iv_language = zif_abapgit_definitions=>c_english.
+    lo_cut = NEW #( is_item = ls_item
+                    iv_language = zif_abapgit_definitions=>c_english ).
 
     lt_key_fields = lo_cut->get_key_fields( 'AGR_HIER' ).
 
@@ -110,8 +170,8 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_item-obj_type = 'NSPC'.
     ls_item-obj_name = '/BIC/'.
 
-    CREATE OBJECT lo_cut EXPORTING is_item = ls_item
-                                   iv_language = zif_abapgit_definitions=>c_english.
+    lo_cut = NEW #( is_item = ls_item
+                    iv_language = zif_abapgit_definitions=>c_english ).
 
     cl_abap_unit_assert=>assert_equals(
       exp = `NAMESPACE = '/BIC/'`
@@ -133,8 +193,8 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_item-obj_type = 'PDWS'.
     ls_item-obj_name = '90000001'.
 
-    CREATE OBJECT lo_cut EXPORTING is_item = ls_item
-                                   iv_language = zif_abapgit_definitions=>c_english.
+    lo_cut = NEW #( is_item = ls_item
+                    iv_language = zif_abapgit_definitions=>c_english ).
 
     cl_abap_unit_assert=>assert_equals(
       exp = `OTYPE = 'WS' AND OBJID = '90000001'`
@@ -165,8 +225,8 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_item-obj_name+32 = '09'.
     ls_item-obj_name+34 = 'TEST'.
 
-    CREATE OBJECT lo_cut EXPORTING is_item = ls_item
-                                   iv_language = zif_abapgit_definitions=>c_english.
+    lo_cut = NEW #( is_item = ls_item
+                    iv_language = zif_abapgit_definitions=>c_english ).
 
     cl_abap_unit_assert=>assert_equals(
       exp = `CONFIG_ID = 'WDR_CHIP_TEST' AND CONFIG_TYPE = '09' AND CONFIG_VAR = 'TEST'`
@@ -175,8 +235,8 @@ CLASS ltcl_test IMPLEMENTATION.
 *   Empty CONFIG_VAR must not shift /L into CONFIG_VAR on WDY_CONFIG_DATT ('/&/L')
     CLEAR ls_item-obj_name+34(6).
 
-    CREATE OBJECT lo_cut EXPORTING is_item = ls_item
-                                   iv_language = zif_abapgit_definitions=>c_english.
+    lo_cut = NEW #( is_item = ls_item
+                    iv_language = zif_abapgit_definitions=>c_english ).
 
     cl_abap_unit_assert=>assert_equals(
       exp = `CONFIG_ID = 'WDR_CHIP_TEST' AND CONFIG_TYPE = '09' AND CONFIG_VAR = ''`
@@ -193,8 +253,8 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_item-obj_type = 'ASFC'.
     ls_item-obj_name = 'SAP_AS_TEST_002'.
 
-    CREATE OBJECT lo_cut EXPORTING is_item = ls_item
-                                   iv_language = zif_abapgit_definitions=>c_english.
+    lo_cut = NEW #( is_item = ls_item
+                    iv_language = zif_abapgit_definitions=>c_english ).
 
     cl_abap_unit_assert=>assert_equals(
       exp = `ARCHINDEX = 'SAP_AS_TEST_002' AND ITYPE = 'S'`
@@ -216,8 +276,8 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_item-obj_type = 'AQQU'.
     ls_item-obj_name = 'MIRO        MIRO_PO'.
 
-    CREATE OBJECT lo_cut EXPORTING is_item = ls_item
-                                   iv_language = zif_abapgit_definitions=>c_english.
+    lo_cut = NEW #( is_item = ls_item
+                    iv_language = zif_abapgit_definitions=>c_english ).
 
     cl_abap_unit_assert=>assert_equals(
       exp = `RELID = 'AQ' AND SRTFD LIKE 'QUMIRO        MIRO#_PO       %' ESCAPE '#'`
@@ -235,8 +295,8 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_item-obj_type = 'NSPC'.
     ls_item-obj_name = iv_obj_name.
 
-    CREATE OBJECT ro_cut EXPORTING is_item = ls_item
-                                   iv_language = zif_abapgit_definitions=>c_english.
+    ro_cut = NEW #( is_item = ls_item
+                    iv_language = zif_abapgit_definitions=>c_english ).
 
     ro_cut->ms_object_header-objnamelen = iv_objnamelen.
 

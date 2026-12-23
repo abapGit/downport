@@ -99,9 +99,8 @@ CLASS zcl_abapgit_object_http IMPLEMENTATION.
 
   METHOD zif_abapgit_object~deserialize.
 
-    TYPES temp1 TYPE TABLE OF ty_handler.
-DATA: lv_http_servid       TYPE c LENGTH 30,
-          lt_handler           TYPE temp1,
+    DATA: lv_http_servid       TYPE c LENGTH 30,
+          lt_handler           TYPE TABLE OF ty_handler,
           ls_handler           LIKE LINE OF lt_handler,
           ls_description       TYPE ty_uconhttpservtext,
           lv_check_object_name TYPE c LENGTH 40,
@@ -109,7 +108,8 @@ DATA: lv_http_servid       TYPE c LENGTH 30,
           lo_http              TYPE REF TO object,
           ls_abap_lang         TYPE ty_gs_object_version,
           lo_instance          TYPE REF TO object,
-          lv_icfnode           TYPE ty_icf_node.
+          lv_icfnode           TYPE ty_icf_node,
+          lv_csrf              TYPE abap_bool.
 
     TRY.
         io_xml->read(
@@ -139,6 +139,16 @@ DATA: lv_http_servid       TYPE c LENGTH 30,
                 iv_name = 'HTTPICFNODE'
               CHANGING
                 cg_data = lv_icfnode ).
+          CATCH cx_root.
+        ENDTRY.
+
+        TRY.
+            "CSRF handling flag available from release 824
+            io_xml->read(
+              EXPORTING
+                iv_name = 'HTTPCSRF'
+              CHANGING
+                cg_data = lv_csrf ).
           CATCH cx_root.
         ENDTRY.
 
@@ -199,6 +209,14 @@ DATA: lv_http_servid       TYPE c LENGTH 30,
         CALL METHOD lo_http->('IF_UCON_API_HTTP_SERVICE~SET_ICF_SERVICE')
           EXPORTING
             iv_icfservice = lv_icfnode.
+        IF lv_csrf = abap_true.
+          TRY.
+              CALL METHOD lo_http->('IF_UCON_API_HTTP_SERVICE~SET_CSRF_HANDLING')
+                EXPORTING
+                  iv_csrf_handling = lv_csrf.
+            CATCH cx_root.
+          ENDTRY.
+        ENDIF.
         CALL METHOD lo_http->('IF_UCON_API_HTTP_SERVICE~ACTIVATE').
         CALL METHOD lo_http->('IF_UCON_API_HTTP_SERVICE~SAVE')
           EXPORTING
@@ -217,9 +235,7 @@ DATA: lv_http_servid       TYPE c LENGTH 30,
   METHOD zif_abapgit_object~exists.
 
     SELECT COUNT(*) FROM ('UCONHTTPSERVHEAD') WHERE id = ms_item-obj_name.
-    DATA temp1 TYPE xsdboolean.
-    temp1 = boolc( sy-dbcnt > 0 ).
-    rv_bool = temp1.
+    rv_bool = xsdbool( sy-dbcnt > 0 ).
 
   ENDMETHOD.
 
@@ -270,14 +286,14 @@ DATA: lv_http_servid       TYPE c LENGTH 30,
 
   METHOD zif_abapgit_object~serialize.
 
-    TYPES temp2 TYPE TABLE OF ty_uconservhttphandler.
-DATA: lv_http_srv_id TYPE c LENGTH 30,
+    DATA: lv_http_srv_id TYPE c LENGTH 30,
           lo_serv        TYPE REF TO object, "if_ucon_api_http_service
-          lt_handler     TYPE temp2,
+          lt_handler     TYPE TABLE OF ty_uconservhttphandler,
           ls_description TYPE ty_uconhttpservtext,
           lx_root        TYPE REF TO cx_root,
           lv_icfnode     TYPE ty_icf_node,
-          lv_name        TYPE c LENGTH 30.
+          lv_name        TYPE c LENGTH 30,
+          lv_csrf        TYPE abap_bool.
 
     TRY.
         lv_http_srv_id = ms_item-obj_name.
@@ -320,6 +336,16 @@ DATA: lv_http_srv_id TYPE c LENGTH 30,
           CATCH cx_root.
         ENDTRY.
 
+        TRY.
+            "CSRF handling flag available from release 824
+            CALL METHOD lo_serv->('IF_UCON_API_HTTP_SERVICE~GET_CSRF_HANDLING') RECEIVING rv_csrf = lv_csrf.
+            IF lv_csrf = abap_true.
+              io_xml->add(
+                iv_name = 'HTTPCSRF'
+                ig_data = lv_csrf ).
+            ENDIF.
+          CATCH cx_root.
+        ENDTRY.
       CATCH cx_root INTO lx_root.
         zcx_abapgit_exception=>raise_with_text( lx_root ).
     ENDTRY.
