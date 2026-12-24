@@ -155,10 +155,10 @@ CLASS zcl_abapgit_object_pdxx_super IMPLEMENTATION.
 
   METHOD get_generic.
 
-    CREATE OBJECT ro_generic TYPE lcl_generic EXPORTING is_item = ms_item
-                                                        iv_language = mv_language
-                                                        io_field_rules = get_field_rules( )
-                                                        io_i18n_params = mo_i18n_params.
+    ro_generic = NEW lcl_generic( is_item = ms_item
+                                  iv_language = mv_language
+                                  io_field_rules = get_field_rules( )
+                                  io_i18n_params = mo_i18n_params ).
 
   ENDMETHOD.
 
@@ -244,9 +244,7 @@ CLASS zcl_abapgit_object_pdxx_super IMPLEMENTATION.
         not_found = 1
         OTHERS    = 2.
 
-    DATA temp2 TYPE xsdboolean.
-    temp2 = boolc( sy-subrc = 0 ).
-    rv_bool = temp2.
+    rv_bool = xsdbool( sy-subrc = 0 ).
 
   ENDMETHOD.
 
