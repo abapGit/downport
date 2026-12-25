@@ -323,9 +323,7 @@ CLASS zcl_abapgit_object_amsd IMPLEMENTATION.
         SELECT SINGLE logical_schema_name FROM ('AMDP_SCHEMA_DEF') INTO lv_name
           WHERE logical_schema_name = ms_item-obj_name
             AND version IN ('A', 'I').
-        DATA temp1 TYPE xsdboolean.
-        temp1 = boolc( sy-subrc = 0 ).
-        rv_bool = temp1.
+        rv_bool = xsdbool( sy-subrc = 0 ).
       CATCH cx_sy_dynamic_osql_semantics.
         rv_bool = abap_false.
     ENDTRY.

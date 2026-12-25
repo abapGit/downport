@@ -167,9 +167,7 @@ CLASS zcl_abapgit_object_srfc IMPLEMENTATION.
         SELECT SINGLE id FROM ('UCONRFCSERVHEAD') INTO lv_id
           WHERE id = ms_item-obj_name
             AND version IN ('A', 'I').
-        DATA temp1 TYPE xsdboolean.
-        temp1 = boolc( sy-subrc = 0 ).
-        rv_bool = temp1.
+        rv_bool = xsdbool( sy-subrc = 0 ).
       CATCH cx_sy_dynamic_osql_semantics.
         rv_bool = abap_false.
     ENDTRY.
