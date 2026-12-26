@@ -78,8 +78,8 @@ CLASS zcl_abapgit_gui_page_runit IMPLEMENTATION.
     TRY.
         li_runner = zcl_abapgit_aunit_factory=>get_runner( ii_repo ).
 
-        lo_component = NEW #( ii_repo = ii_repo
-                              ii_runner = li_runner ).
+        CREATE OBJECT lo_component EXPORTING ii_repo = ii_repo
+                                             ii_runner = li_runner.
 
         ri_page = zcl_abapgit_gui_page_hoc=>create(
           iv_page_title         = |Unit Tests|
@@ -169,7 +169,9 @@ CLASS zcl_abapgit_gui_page_runit IMPLEMENTATION.
         mv_result_available = abap_true.
         rs_handled-state = zcl_abapgit_gui=>c_event_state-re_render.
       WHEN c_actions-toggle_hide_passed.
-        mv_hide_passed = xsdbool( mv_hide_passed = abap_false ).
+        DATA temp1 TYPE xsdboolean.
+        temp1 = boolc( mv_hide_passed = abap_false ).
+        mv_hide_passed = temp1.
         rs_handled-state = zcl_abapgit_gui=>c_event_state-re_render.
       WHEN OTHERS.
         ASSERT 1 = 1.
@@ -217,7 +219,7 @@ CLASS zcl_abapgit_gui_page_runit IMPLEMENTATION.
 
     register_handlers( ).
 
-    ri_html = NEW zcl_abapgit_html( ).
+    CREATE OBJECT ri_html TYPE zcl_abapgit_html.
 
     ri_html->add( '<div class="repo">' ).
     ri_html->add( zcl_abapgit_gui_chunk_lib=>render_repo_top( ii_repo        = mi_repo
