@@ -384,9 +384,7 @@ CLASS zcl_abapgit_object_pdts IMPLEMENTATION.
     ENDIF.
 
     lt_language_filter = mo_i18n_params->build_language_filter( ).
-    DATA temp1 TYPE xsdboolean.
-    temp1 = boolc( iv_langu IN lt_language_filter ).
-    rv_yes = temp1.
+    rv_yes = xsdbool( iv_langu IN lt_language_filter ).
 
   ENDMETHOD.
 
@@ -577,17 +575,10 @@ CLASS zcl_abapgit_object_pdts IMPLEMENTATION.
 
   METHOD zif_abapgit_object~delete.
 
-    CALL FUNCTION 'RH_HRS_DELETE_HRP_CLEAN_UP'
-      EXPORTING
-        act_otype    = ms_objkey-otype
-        act_objid    = ms_objkey-objid
-        commit_flg   = abap_false
-      EXCEPTIONS
-        no_authority = 1
-        OTHERS       = 2.
-    IF sy-subrc <> 0.
-      zcx_abapgit_exception=>raise_t100( ).
-    ENDIF.
+    record_deletion( iv_package   = iv_package
+                     iv_transport = iv_transport ).
+
+    delete_client_data( ).
 
     DELETE FROM hrs1000 WHERE otype = ms_objkey-otype AND objid = ms_objkey-objid.
     DELETE FROM hrs1002 WHERE otype = ms_objkey-otype AND objid = ms_objkey-objid.
@@ -607,15 +598,7 @@ CLASS zcl_abapgit_object_pdts IMPLEMENTATION.
     DELETE FROM swdscntidx WHERE otype = ms_objkey-otype AND objid = ms_objkey-objid.
     DELETE FROM hrsobject WHERE otype = ms_objkey-otype AND objid = ms_objkey-objid.
 
-    zcl_abapgit_factory=>get_cts_api( )->insert_transport_object(
-      iv_object    = ms_item-obj_type
-      iv_obj_name  = ms_item-obj_name
-      iv_package   = iv_package
-      iv_transport = iv_transport
-      iv_language  = mv_language
-      iv_mode      = zif_abapgit_cts_api=>c_transport_mode-delete ).
-
-    tadir_delete( ).
+    delete_tadir_if_local( iv_package ).
 
     refresh_buffers( ).
 
@@ -658,9 +641,7 @@ CLASS zcl_abapgit_object_pdts IMPLEMENTATION.
     li_task->save( iv_package ).
     li_task->save_method_binding( ).
 
-    DATA temp2 TYPE xsdboolean.
-    temp2 = boolc( io_xml->get_metadata( )-version = c_serializer_version ).
-    lv_complete = temp2.
+    lv_complete = xsdbool( io_xml->get_metadata( )-version = c_serializer_version ).
 
     deserialize_container_texts( io_xml      = io_xml
                                  iv_complete = lv_complete ).
