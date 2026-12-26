@@ -46,8 +46,8 @@ CLASS ltc_lock IMPLEMENTATION.
     ls_item-obj_type = 'PDXX'.
     ls_item-obj_name = 'XX' && lc_dummy.
 
-    CREATE OBJECT lo_cut TYPE lth_object_pdxx EXPORTING is_item = ls_item
-                                                        iv_language = sy-langu.
+    lo_cut = NEW lth_object_pdxx( is_item = ls_item
+                                  iv_language = sy-langu ).
 
     cl_abap_unit_assert=>assert_equals( act = lo_cut->is_locked( )
                                         exp = abap_true ).
@@ -104,8 +104,8 @@ CLASS ltc_general_tests IMPLEMENTATION.
     ls_item-obj_type = 'PDZZ'.
     ls_item-obj_name = 'ZZ99999999'.
 
-    CREATE OBJECT lo_cut TYPE lth_object_pdxx EXPORTING is_item = ls_item
-                                                        iv_language = sy-langu.
+    lo_cut = NEW lth_object_pdxx( is_item = ls_item
+                                  iv_language = sy-langu ).
 
     cl_abap_unit_assert=>assert_equals( act = lo_cut->get_objkey( )-otype
                                         exp = 'ZZ' ).
@@ -163,8 +163,8 @@ CLASS ltcl_language_scope IMPLEMENTATION.
       iv_main_language_only = iv_main_language_only
       it_translation_langs  = lt_languages ).
 
-    CREATE OBJECT ro_cut EXPORTING iv_main_language = 'E'
-                                   io_i18n_params = lo_params.
+    ro_cut = NEW #( iv_main_language = 'E'
+                    io_i18n_params = lo_params ).
 
   ENDMETHOD.
 
@@ -443,10 +443,10 @@ CLASS ltcl_generic IMPLEMENTATION.
     ls_item-obj_type = iv_obj_type.
     ls_item-obj_name = '90000001'.
 
-    CREATE OBJECT ro_cut EXPORTING is_item = ls_item
-                                   iv_language = 'E'
-                                   io_field_rules = zcl_abapgit_field_rules=>create( )
-                                   io_i18n_params = zcl_abapgit_i18n_params=>new( iv_main_language = 'E' iv_main_language_only = abap_true ).
+    ro_cut = NEW #( is_item = ls_item
+                    iv_language = 'E'
+                    io_field_rules = zcl_abapgit_field_rules=>create( )
+                    io_i18n_params = zcl_abapgit_i18n_params=>new( iv_main_language = 'E' iv_main_language_only = abap_true ) ).
 
   ENDMETHOD.
 
