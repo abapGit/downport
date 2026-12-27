@@ -23,8 +23,8 @@ CLASS ltc_pdws IMPLEMENTATION.
     ls_item-obj_type = 'PDWS'.
     ls_item-obj_name = '99999999'.
 
-    mo_cut = NEW zcl_abapgit_object_pdws( is_item = ls_item
-                                          iv_language = sy-langu ).
+    CREATE OBJECT mo_cut TYPE zcl_abapgit_object_pdws EXPORTING is_item = ls_item
+                                                                iv_language = sy-langu.
 
   ENDMETHOD.
 
