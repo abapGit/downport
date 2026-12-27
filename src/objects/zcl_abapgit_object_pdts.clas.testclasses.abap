@@ -57,8 +57,8 @@ CLASS ltc_smoke_test IMPLEMENTATION.
     ls_item-obj_name = '99999999'.
 
     TRY.
-        mo_cut = NEW zcl_abapgit_object_pdts( is_item = ls_item
-                                              iv_language = sy-langu ).
+        CREATE OBJECT mo_cut TYPE zcl_abapgit_object_pdts EXPORTING is_item = ls_item
+                                                                    iv_language = sy-langu.
       CATCH zcx_abapgit_exception.
         cl_abap_unit_assert=>fail( ).
     ENDTRY.
@@ -197,7 +197,7 @@ CLASS ltc_delete IMPLEMENTATION.
     DATA lo_cts_api TYPE REF TO ltd_cts_api_locked.
 
     mi_previous_cts_api = zcl_abapgit_factory=>get_cts_api( ).
-    lo_cts_api = NEW #( ).
+    CREATE OBJECT lo_cts_api.
     zcl_abapgit_injector=>set_cts_api( lo_cts_api ).
 
   ENDMETHOD.
@@ -226,8 +226,8 @@ CLASS ltc_delete IMPLEMENTATION.
     ls_item-obj_type = 'PDTS'.
     ls_item-obj_name = c_objid.
 
-    li_cut = NEW zcl_abapgit_object_pdts( is_item = ls_item
-                                          iv_language = sy-langu ).
+    CREATE OBJECT li_cut TYPE zcl_abapgit_object_pdts EXPORTING is_item = ls_item
+                                                                iv_language = sy-langu.
 
     TRY.
         li_cut->delete( iv_package   = 'ZTEST'
