@@ -85,7 +85,7 @@ ENDCLASS.
 CLASS ltd_empty_git_transport IMPLEMENTATION.
 
   METHOD zif_abapgit_git_transport~branches.
-    ri_branch_list = NEW zcl_abapgit_git_branch_list( iv_data = |001e# service=git-upload-pack\n00000000| ).
+    CREATE OBJECT ri_branch_list TYPE zcl_abapgit_git_branch_list EXPORTING iv_data = |001e# service=git-upload-pack\n00000000|.
   ENDMETHOD.
 
 ENDCLASS.
@@ -119,7 +119,7 @@ ENDCLASS.
 CLASS ltcl_check_package_exists IMPLEMENTATION.
 
   METHOD setup.
-    mo_package = NEW #( ).
+    CREATE OBJECT mo_package.
     zcl_abapgit_injector=>set_sap_package(
       iv_package     = c_package
       ii_sap_package = mo_package ).
@@ -189,7 +189,7 @@ CLASS ltcl_check_package_exists IMPLEMENTATION.
     DATA lx_missing   TYPE REF TO zcx_abapgit_package_missing.
     DATA lx_error     TYPE REF TO zcx_abapgit_exception.
 
-    lo_transport = NEW #( ).
+    CREATE OBJECT lo_transport.
     zcl_abapgit_git_injector=>set_git_transport( lo_transport ).
 
     TRY.
