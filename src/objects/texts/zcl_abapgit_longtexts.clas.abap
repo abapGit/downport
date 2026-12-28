@@ -345,7 +345,7 @@ CLASS zcl_abapgit_longtexts IMPLEMENTATION.
         iv_extra = 'docu'
         iv_ext   = 'json' ).
 
-      lo_json_handler = NEW #( ).
+      CREATE OBJECT lo_json_handler.
 
       TRY.
           lo_json_handler->deserialize(
@@ -467,7 +467,9 @@ CLASS zcl_abapgit_longtexts IMPLEMENTATION.
 
     LOOP AT lt_longtexts ASSIGNING <ls_longtext>.
 
-      lv_no_main_lang = xsdbool( <ls_longtext>-dokil-masterlang IS INITIAL ).
+      DATA temp1 TYPE xsdboolean.
+      temp1 = boolc( <ls_longtext>-dokil-masterlang IS INITIAL ).
+      lv_no_main_lang = temp1.
 
       CALL FUNCTION 'DOCU_UPDATE'
         EXPORTING
@@ -565,7 +567,7 @@ CLASS zcl_abapgit_longtexts IMPLEMENTATION.
       INSERT ls_line INTO TABLE ls_docu-lines.
     ENDLOOP.
 
-    lo_json_handler = NEW #( ).
+    CREATE OBJECT lo_json_handler.
 
     TRY.
         lv_xstr = lo_json_handler->serialize( ls_docu ).
@@ -589,7 +591,8 @@ CLASS zcl_abapgit_longtexts IMPLEMENTATION.
         id_range TYPE ty_id_range,
       END OF ty_group.
 
-    DATA: lt_groups    TYPE STANDARD TABLE OF ty_group WITH DEFAULT KEY,
+    TYPES temp1 TYPE STANDARD TABLE OF ty_group WITH DEFAULT KEY.
+DATA: lt_groups    TYPE temp1,
           ls_id_range  TYPE LINE OF ty_id_range,
           lv_object    TYPE dokil-object,
           lt_dokil     TYPE zif_abapgit_definitions=>ty_dokil_tt,
