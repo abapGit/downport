@@ -141,7 +141,9 @@ CLASS zcl_abapgit_object_ensc IMPLEMENTATION.
         SELECT SINGLE enhspotcomposite FROM ('ENHSPOTCOMPHEAD') INTO lv_name
           WHERE enhspotcomposite = ms_item-obj_name
             AND version IN ('A', 'I').
-        rv_bool = xsdbool( sy-subrc = 0 ).
+        DATA temp1 TYPE xsdboolean.
+        temp1 = boolc( sy-subrc = 0 ).
+        rv_bool = temp1.
       CATCH cx_sy_dynamic_osql_semantics.
         rv_bool = abap_false.
     ENDTRY.
