@@ -166,7 +166,7 @@ CLASS zcl_abapgit_services_repo IMPLEMENTATION.
 
     li_repo = zcl_abapgit_repo_srv=>get_instance( )->get( iv_key ).
 
-    CREATE OBJECT lo_browser EXPORTING ii_repo = li_repo.
+    lo_browser = NEW #( ii_repo = li_repo ).
 
     lt_repo_items = lo_browser->list( '/' ).
 
@@ -582,9 +582,7 @@ CLASS zcl_abapgit_services_repo IMPLEMENTATION.
     DATA li_branch_list TYPE REF TO zif_abapgit_git_branch_list.
 
     li_branch_list = zcl_abapgit_git_factory=>get_git_transport( )->branches( iv_url ).
-    DATA temp1 TYPE xsdboolean.
-    temp1 = boolc( li_branch_list->get_branches_only( ) IS INITIAL ).
-    rv_empty = temp1.
+    rv_empty = xsdbool( li_branch_list->get_branches_only( ) IS INITIAL ).
 
   ENDMETHOD.
 
@@ -1111,7 +1109,7 @@ CLASS zcl_abapgit_services_repo IMPLEMENTATION.
 
     ls_transport_to_branch = zcl_abapgit_ui_factory=>get_popups( )->popup_to_create_transp_branch( lv_trkorr ).
 
-    CREATE OBJECT lo_transport_to_branch.
+    lo_transport_to_branch = NEW #( ).
     lo_transport_to_branch->create(
       ii_repo_online         = li_repo_online
       is_transport_to_branch = ls_transport_to_branch
