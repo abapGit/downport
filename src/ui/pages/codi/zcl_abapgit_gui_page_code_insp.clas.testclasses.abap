@@ -18,7 +18,7 @@ CLASS ltcl_inspection IMPLEMENTATION.
     DATA ls_repo TYPE zif_abapgit_persistence=>ty_repo.
     ls_repo-key = '1'.
     ls_repo-package = c_package.
-    CREATE OBJECT mi_repo TYPE zcl_abapgit_repo_offline EXPORTING is_data = ls_repo.
+    mi_repo = NEW zcl_abapgit_repo_offline( is_data = ls_repo ).
     zcl_abapgit_code_inspector=>set_code_inspector(
       iv_package        = c_package
       ii_code_inspector = me ).
