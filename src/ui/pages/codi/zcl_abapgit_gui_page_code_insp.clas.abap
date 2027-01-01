@@ -111,12 +111,12 @@ CLASS zcl_abapgit_gui_page_code_insp IMPLEMENTATION.
 
     DATA lo_component TYPE REF TO zcl_abapgit_gui_page_code_insp.
 
-    lo_component = NEW #( ii_repo = ii_repo
-                          io_stage = io_stage
-                          iv_check_variant = iv_check_variant
-                          iv_followup_action = iv_followup_action
-                          iv_changed_by = iv_changed_by
-                          ii_obj_filter = ii_obj_filter ).
+    CREATE OBJECT lo_component EXPORTING ii_repo = ii_repo
+                                         io_stage = io_stage
+                                         iv_check_variant = iv_check_variant
+                                         iv_followup_action = iv_followup_action
+                                         iv_changed_by = iv_changed_by
+                                         ii_obj_filter = ii_obj_filter.
 
     IF iv_skip_when_no_results = abap_true AND lo_component->mt_result IS INITIAL.
       RETURN.
@@ -145,15 +145,19 @@ CLASS zcl_abapgit_gui_page_code_insp IMPLEMENTATION.
   METHOD has_inspection_errors.
 
     READ TABLE mt_result TRANSPORTING NO FIELDS WITH KEY kind = 'E'.
-    rv_has_inspection_errors = xsdbool( sy-subrc = 0 ).
+    DATA temp1 TYPE xsdboolean.
+    temp1 = boolc( sy-subrc = 0 ).
+    rv_has_inspection_errors = temp1.
 
   ENDMETHOD.
 
 
   METHOD is_stage_allowed.
 
-    rv_is_stage_allowed = xsdbool( NOT (
+    DATA temp2 TYPE xsdboolean.
+    temp2 = boolc( NOT (
       mi_repo->get_local_settings( )-block_commit = abap_true AND has_inspection_errors( ) = abap_true ) ).
+    rv_is_stage_allowed = temp2.
 
   ENDMETHOD.
 
@@ -345,7 +349,7 @@ CLASS zcl_abapgit_gui_page_code_insp IMPLEMENTATION.
 
     register_handlers( ).
 
-    ri_html = NEW zcl_abapgit_html( ).
+    CREATE OBJECT ri_html TYPE zcl_abapgit_html.
 
     ri_html->div(
       iv_class = 'repo'
