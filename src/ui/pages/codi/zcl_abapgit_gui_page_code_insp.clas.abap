@@ -15,27 +15,26 @@ CLASS zcl_abapgit_gui_page_code_insp DEFINITION
 
     CLASS-METHODS create
       IMPORTING
-        ii_repo                  TYPE REF TO zif_abapgit_repo
-        io_stage                 TYPE REF TO zcl_abapgit_stage OPTIONAL
-        iv_check_variant         TYPE sci_chkv OPTIONAL
-        iv_raise_when_no_results TYPE abap_bool DEFAULT abap_false
-        iv_followup_action       TYPE string DEFAULT c_actions-stage
-        iv_changed_by            TYPE syuname OPTIONAL
-        ii_obj_filter            TYPE REF TO zif_abapgit_object_filter OPTIONAL
+        ii_repo                 TYPE REF TO zif_abapgit_repo
+        io_stage                TYPE REF TO zcl_abapgit_stage OPTIONAL
+        iv_check_variant        TYPE sci_chkv OPTIONAL
+        iv_skip_when_no_results TYPE abap_bool DEFAULT abap_false
+        iv_followup_action      TYPE string DEFAULT c_actions-stage
+        iv_changed_by           TYPE syuname OPTIONAL
+        ii_obj_filter           TYPE REF TO zif_abapgit_object_filter OPTIONAL
       RETURNING
-        VALUE(ri_page)           TYPE REF TO zif_abapgit_gui_renderable
+        VALUE(ri_page)          TYPE REF TO zif_abapgit_gui_renderable
       RAISING
         zcx_abapgit_exception.
 
     METHODS constructor
       IMPORTING
-        ii_repo                  TYPE REF TO zif_abapgit_repo
-        io_stage                 TYPE REF TO zcl_abapgit_stage OPTIONAL
-        iv_check_variant         TYPE sci_chkv OPTIONAL
-        iv_raise_when_no_results TYPE abap_bool DEFAULT abap_false
-        iv_followup_action       TYPE string DEFAULT c_actions-stage
-        iv_changed_by            TYPE syuname OPTIONAL
-        ii_obj_filter            TYPE REF TO zif_abapgit_object_filter OPTIONAL
+        ii_repo            TYPE REF TO zif_abapgit_repo
+        io_stage           TYPE REF TO zcl_abapgit_stage OPTIONAL
+        iv_check_variant   TYPE sci_chkv OPTIONAL
+        iv_followup_action TYPE string DEFAULT c_actions-stage
+        iv_changed_by      TYPE syuname OPTIONAL
+        ii_obj_filter      TYPE REF TO zif_abapgit_object_filter OPTIONAL
       RAISING
         zcx_abapgit_exception.
 
@@ -105,10 +104,6 @@ CLASS zcl_abapgit_gui_page_code_insp IMPLEMENTATION.
     determine_check_variant( ).
     run_code_inspector( ).
 
-    IF mt_result IS INITIAL AND iv_raise_when_no_results = abap_true.
-      zcx_abapgit_exception=>raise( 'No results' ).
-    ENDIF.
-
   ENDMETHOD.
 
 
@@ -116,13 +111,16 @@ CLASS zcl_abapgit_gui_page_code_insp IMPLEMENTATION.
 
     DATA lo_component TYPE REF TO zcl_abapgit_gui_page_code_insp.
 
-    CREATE OBJECT lo_component EXPORTING ii_repo = ii_repo
-                                         io_stage = io_stage
-                                         iv_check_variant = iv_check_variant
-                                         iv_raise_when_no_results = iv_raise_when_no_results
-                                         iv_followup_action = iv_followup_action
-                                         iv_changed_by = iv_changed_by
-                                         ii_obj_filter = ii_obj_filter.
+    lo_component = NEW #( ii_repo = ii_repo
+                          io_stage = io_stage
+                          iv_check_variant = iv_check_variant
+                          iv_followup_action = iv_followup_action
+                          iv_changed_by = iv_changed_by
+                          ii_obj_filter = ii_obj_filter ).
+
+    IF iv_skip_when_no_results = abap_true AND lo_component->mt_result IS INITIAL.
+      RETURN.
+    ENDIF.
 
     ri_page = zcl_abapgit_gui_page_hoc=>create( lo_component ).
 
@@ -147,19 +145,15 @@ CLASS zcl_abapgit_gui_page_code_insp IMPLEMENTATION.
   METHOD has_inspection_errors.
 
     READ TABLE mt_result TRANSPORTING NO FIELDS WITH KEY kind = 'E'.
-    DATA temp1 TYPE xsdboolean.
-    temp1 = boolc( sy-subrc = 0 ).
-    rv_has_inspection_errors = temp1.
+    rv_has_inspection_errors = xsdbool( sy-subrc = 0 ).
 
   ENDMETHOD.
 
 
   METHOD is_stage_allowed.
 
-    DATA temp2 TYPE xsdboolean.
-    temp2 = boolc( NOT (
+    rv_is_stage_allowed = xsdbool( NOT (
       mi_repo->get_local_settings( )-block_commit = abap_true AND has_inspection_errors( ) = abap_true ) ).
-    rv_is_stage_allowed = temp2.
 
   ENDMETHOD.
 
@@ -351,7 +345,7 @@ CLASS zcl_abapgit_gui_page_code_insp IMPLEMENTATION.
 
     register_handlers( ).
 
-    CREATE OBJECT ri_html TYPE zcl_abapgit_html.
+    ri_html = NEW zcl_abapgit_html( ).
 
     ri_html->div(
       iv_class = 'repo'

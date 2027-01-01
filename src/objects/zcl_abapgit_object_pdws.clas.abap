@@ -348,10 +348,9 @@ CLASS zcl_abapgit_object_pdws IMPLEMENTATION.
 
   METHOD zif_abapgit_object~delete.
 
-    TYPES temp1 TYPE STANDARD TABLE OF swd_versio WITH DEFAULT KEY.
-DATA: lv_wfd_id   TYPE swd_wfd_id,
+    DATA: lv_wfd_id   TYPE swd_wfd_id,
           lv_task     TYPE swd_step_t,
-          lt_versions TYPE temp1,
+          lt_versions TYPE STANDARD TABLE OF swd_versio WITH DEFAULT KEY,
           lv_version  TYPE swd_versio,
           ls_wfdkey   TYPE swd_wfdkey.
 
@@ -438,9 +437,7 @@ DATA: lv_wfd_id   TYPE swd_wfd_id,
       WHERE wfd_id = lv_wfd_id
         AND version = c_transport_version
         AND exetyp = c_exetyp_definition.
-    DATA temp1 TYPE xsdboolean.
-    temp1 = boolc( sy-subrc = 0 AND lv_activ = abap_true ).
-    rv_active = temp1.
+    rv_active = xsdbool( sy-subrc = 0 AND lv_activ = abap_true ).
 
   ENDMETHOD.
 
