@@ -70,7 +70,9 @@ CLASS lcl_language_scope IMPLEMENTATION.
     IF iv_language IS INITIAL OR iv_language = mv_main_language.
       rv_yes = abap_true.
     ELSEIF mv_main_language_only = abap_false.
-      rv_yes = xsdbool( iv_language IN mt_filter ).
+      DATA temp1 TYPE xsdboolean.
+      temp1 = boolc( iv_language IN mt_filter ).
+      rv_yes = temp1.
     ENDIF.
 
   ENDMETHOD.
@@ -338,8 +340,8 @@ CLASS lcl_generic IMPLEMENTATION.
       iv_language    = iv_language
       io_field_rules = io_field_rules ).
 
-    mo_scope = NEW #( iv_main_language = iv_language
-                      io_i18n_params = io_i18n_params ).
+    CREATE OBJECT mo_scope EXPORTING iv_main_language = iv_language
+                                     io_i18n_params = io_i18n_params.
 
   ENDMETHOD.
 
