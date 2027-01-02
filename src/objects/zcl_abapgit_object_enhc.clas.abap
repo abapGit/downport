@@ -145,9 +145,7 @@ CLASS zcl_abapgit_object_enhc IMPLEMENTATION.
         SELECT SINGLE enhcomposite FROM ('ENHCOMPHEADER') INTO lv_name
           WHERE enhcomposite = mv_composite_id
             AND version IN ('A', 'I').
-        DATA temp1 TYPE xsdboolean.
-        temp1 = boolc( sy-subrc = 0 ).
-        rv_bool = temp1.
+        rv_bool = xsdbool( sy-subrc = 0 ).
       CATCH cx_sy_dynamic_osql_semantics.
         rv_bool = abap_false.
     ENDTRY.
